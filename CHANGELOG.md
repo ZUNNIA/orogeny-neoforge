@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1 (Minecraft 26.4)
+
+### Structures
+- Surface structures are rarer: each kind (villages, temples, pillager outposts, igloos, mansions, witch huts, ruined portals, shipwrecks, ocean ruins, monuments) is about 1.8 times farther apart than usual at world scale 3, so villages turn up roughly 1,000 blocks apart. The spacing grows and shrinks with world scale. New setting `structures.spacing` (default 1.8; 1 = usual spacing).
+- Structures no longer sit on mountainsides or cliff faces. The steeper the ground under and around a spot, the less likely a structure starts there; flat ground always passes. Shipwrecks, ocean ruins and monuments are judged by the sea floor. New setting `structures.level_ground` (default true).
+- Both rules apply to structures from other mods too, as long as they build at the surface. Underground structures (strongholds, mineshafts, trial chambers, ancient cities) are unchanged. `/locate` and maps agree with what generates.
+
+### Biomes
+- Climate groups closer to a real-world balance: about 20% tropical, 15% arid, 33% temperate, 25% continental and 7% polar land. Jungles and other tropical biomes are much more common (they now start at an average temperature of about 18 °C instead of 26 °C), and dry tropical lowlands become savanna.
+- Mirage isles are now much rarer than mushroom islands (about 25 times rarer than before).
+
+These change new chunks only; in an existing world, biomes won't line up where new chunks meet old ones.
+
 ## 1.1.0 (Minecraft 26.4)
 
 Orogeny now runs on Minecraft 26.4 (the Deep Freeze drop) with Fabric Loader 0.20.1+ and Fabric API 0.169.3+26.4. This release also includes the river, lake and biome changes listed under 1.0.7.
