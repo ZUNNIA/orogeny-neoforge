@@ -10,6 +10,7 @@
 ### Biomes
 - Climate groups closer to a real-world balance: about 20% tropical, 15% arid, 33% temperate, 25% continental and 7% polar land. Jungles and other tropical biomes are much more common (they now start at an average temperature of about 18 °C instead of 26 °C), and dry tropical lowlands become savanna.
 - Mirage isles are now much rarer than mushroom islands (about 25 times rarer than before).
+- Desert dunes are the same size in blocks at every world scale (about 130-230 blocks apart and up to ~16 blocks tall), so at scales 2-5 they are rolling sand hills instead of tight rings of one-block sand steps.
 
 These change new chunks only; in an existing world, biomes won't line up where new chunks meet old ones.
 

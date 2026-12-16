@@ -39,6 +39,11 @@ public final class AridLandforms {
      */
     static final float DUNE_SPACING_M = 900f, DUNE_SPACING_VAR_M = 250f, DUNE_MIN_M = 25f, DUNE_ADD_M = 55f,
             DUNE_WINDWARD = 0.65f, DUNE_WARP_M = 550f;
+    /**
+     * The dune sizes above are for 5 m blocks (scale 6); other scales stretch them by blocks, at most 3 times
+     * (scale 2), so a dune is the same number of blocks wide and tall at scales 2-6.
+     */
+    static final float DUNE_BLOCK_M = 5f, DUNE_MAX_FACTOR = 3f;
     private static final FastNoiseLite HOODOO_ZONE = noise(7410, 1f / 700f, 2);
 
     /**
@@ -452,7 +457,14 @@ public final class AridLandforms {
                 float flat = 1f - smoothstep(0.04f, 0.12f, (float) Math.sqrt(sx * sx + sz * sz));
                 if (riverDist != null) flat *= awayFromChannel(riverDist[k], 1f, 4f);
                 if (flat <= 0f) continue;
-                // Ridges run north-south across a west wind, wandering; spacing 650-1150 m.
+                // Dune shapes are sized in blocks, not metres (Dec 15, Calvin at scale 3: dunes 2-8 blocks tall over
+                // ~90 blocks drew as tight rings of one-block sand steps). Their coordinates and heights are those of
+                // the approved scale-6 look (5 m blocks) at every scale; at scales 1-2 the factor is capped so they
+                // stay draa-sized (up to ~240 m) instead of ~500 m tall.
+                float f = Math.min(metresPerBlock / DUNE_BLOCK_M, DUNE_MAX_FACTOR);
+                wx = (j1 + c) * metresPerBlock / f;
+                wz = (i1 + r) * metresPerBlock / f;
+                // Ridges run north-south across a west wind, wandering; spacing 130-230 blocks.
                 float spacing = DUNE_SPACING_M + DUNE_SPACING_VAR_M * DUNE_AMP.GetNoise(wz * 0.7f + 3000, wx * 0.7f);
                 float phase = (wx + DUNE_WARP_M * DUNE_WARP.GetNoise(wx, wz)) / spacing;
                 float p = phase - (float) Math.floor(phase);
@@ -461,7 +473,7 @@ public final class AridLandforms {
                 // Crests break into crescents and fade in and out along their length.
                 float brk = 0.6f + 0.4f * DUNE_BREAK.GetNoise(wx * 0.4f, wz * 1.3f);
                 float amp = DUNE_MIN_M + DUNE_ADD_M * (0.5f + 0.5f * DUNE_AMP.GetNoise(wx, wz));
-                elev[k] = e + amp * h * brk * zone * flat;
+                elev[k] = e + f * amp * h * brk * zone * flat;
             }
         }
     }
