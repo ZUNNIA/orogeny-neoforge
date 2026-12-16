@@ -14,24 +14,32 @@ public final class BiomeClassifier {
     private static final FastNoiseLite SNOW_NOISE, SNOW_NOISE_FINE;
 
     static {
-        // Dec 8: octaves down to a few blocks (they stopped at 64-125), so climate borders are ragged at every size
-        // instead of long smooth curves.
-        TEMP_NOISE = makeFnl(12345, 1f/500f, 6, 2f, 0.55f);
-        TEMP_NOISE_FINE = makeFnl(54321, 1f/128f, 4, 2f, 0.55f);
-        PRECIP_NOISE = makeFnl(12345, 1f/500f, 5, 2f, 0.5f);
-        SNOW_NOISE = makeFnl(12345, 1f/500f, 5, 2f, 0.5f);
-        SNOW_NOISE_FINE = makeFnl(54321, 1f/128f, 4, 2f, 0.5f);
+        // Dec 15 (Calvin: no biome narrower than 100 blocks): in world metres (they were in pixels, so their size changed
+        // with the world scale) and no octave shorter than about 2 km, so they bend borders without leaving slivers.
+        // (Dec 8 had taken them down to a few blocks for ragged borders.)
+        TEMP_NOISE = makeFnl(12345, 1f / 15000f, 3, 2f, 0.55f);
+        TEMP_NOISE_FINE = makeFnl(54321, 1f / 4000f, 1, 2f, 0.55f);
+        PRECIP_NOISE = makeFnl(12345, 1f / 15000f, 3, 2f, 0.5f);
+        SNOW_NOISE = makeFnl(12345, 1f / 15000f, 3, 2f, 0.5f);
+        SNOW_NOISE_FINE = makeFnl(54321, 1f / 4000f, 1, 2f, 0.5f);
     }
 
     /** Wander of the classifier's height lines (about -1..1), in world metres. */
-    private static final FastNoiseLite HEIGHT_JITTER = BiomePatches.fbm(24601, 1f / 6000f, 7, 0.55f);
+    private static final FastNoiseLite HEIGHT_JITTER = BiomePatches.fbm(24601, 1f / 6000f, 3, 0.55f);
 
     /** Local wobble of temperature and rain (world metres), so the borders they draw are ragged (Dec 8). */
-    private static final FastNoiseLite EDGE_TEMP = BiomePatches.fbm(8111, 1f / 5000f, 6, 0.55f);
-    private static final FastNoiseLite EDGE_RAIN = BiomePatches.fbm(8222, 1f / 5000f, 6, 0.55f);
+    private static final FastNoiseLite EDGE_TEMP = BiomePatches.fbm(8111, 1f / 5000f, 2, 0.55f);
+    private static final FastNoiseLite EDGE_RAIN = BiomePatches.fbm(8222, 1f / 5000f, 2, 0.55f);
     private static final float EDGE_TEMP_C = 0.9f, EDGE_RAIN_SHARE = 0.18f;
     /** Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse). Was 26. */
     public static final float TROPICAL_C = 18.2f;
+    /** Lapse rate (deg C per metre) for moving temperature to the smoothed biome height. */
+    static final float LAPSE_C_PER_M = 0.0065f;
+    /**
+     * The smoothed ground is gentler than the real one, so its slope is scaled up to keep the slope classes (bare rock,
+     * open woods on steep ground, snow-free cliffs) about as common as before (calibrated on seed 6769420, Dec 15).
+     */
+    static final float SMOOTH_SLOPE_GAIN = 2.1f;
     /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12. */
     static final float TEMPERATE_C = 5.6f;
     /** Tropical sparse-tree land drier than this (effective tree moisture) is savanna rather than jungle. */
@@ -125,6 +133,19 @@ public final class BiomeClassifier {
     public static short[] classify(float[] elev, float[] climate, int i0, int j0,
                                     float[] elevPadded, int H, int W, float pixelSizeM, long seed,
                                     float[] riverDist, float[] mainDist, boolean[] snowOut) {
+        return classify(elev, climate, i0, j0, elevPadded, H, W, pixelSizeM, seed, riverDist, mainDist, snowOut, null);
+    }
+
+    /**
+     * As above, with {@code biomeElevPadded}: the ground smoothed over about a kilometre
+     * ({@link WorldPipeline#biomeElevation}), (H + 2) x (W + 2) on the same grid as {@code elevPadded}, or null. When
+     * given, every height band, slope class and the temperature the biomes see come from it (the temperature moved to
+     * the smoothed height by the lapse rate), so no biome follows a ridge, gully or crag narrower than about 100 blocks
+     * (Calvin, Dec 15). Land and sea, and the lake-ice line, still follow the real ground.
+     */
+    public static short[] classify(float[] elev, float[] climate, int i0, int j0,
+                                    float[] elevPadded, int H, int W, float pixelSizeM, long seed,
+                                    float[] riverDist, float[] mainDist, boolean[] snowOut, float[] biomeElevPadded) {
         short[] out = new short[H * W];
         for (int i = 0; i < H * W; i++) out[i] = PLAINS;
 
@@ -140,13 +161,13 @@ public final class BiomeClassifier {
         for (int r = 0; r < H; r++) {
             for (int c = 0; c < W; c++) {
                 int idx = r * W + c;
-                float nx = j0 + c, ny = i0 + r;
+                float nx = (j0 + c) * pixelSizeM, ny = (i0 + r) * pixelSizeM;
                 float tnc = TEMP_NOISE.GetNoise(nx, ny);
                 float tnf = TEMP_NOISE_FINE.GetNoise(nx, ny);
-                tempNoise[idx] = 0.4f * tnc + 0.2f * tnf + EDGE_TEMP_C * EDGE_TEMP.GetNoise(nx * pixelSizeM, ny * pixelSizeM);
+                tempNoise[idx] = 0.4f * tnc + 0.2f * tnf + EDGE_TEMP_C * EDGE_TEMP.GetNoise(nx, ny);
 
                 float pn = PRECIP_NOISE.GetNoise(nx, ny);
-                precipNoiseFact[idx] = (1.0f + 0.2f * pn) * (1f + EDGE_RAIN_SHARE * EDGE_RAIN.GetNoise(nx * pixelSizeM, ny * pixelSizeM));
+                precipNoiseFact[idx] = (1.0f + 0.2f * pn) * (1f + EDGE_RAIN_SHARE * EDGE_RAIN.GetNoise(nx, ny));
 
                 float snc = SNOW_NOISE.GetNoise(nx, ny);
                 float snf = SNOW_NOISE_FINE.GetNoise(nx, ny);
@@ -155,7 +176,9 @@ public final class BiomeClassifier {
         }
 
         // Compute slope from padded elevation using Sobel (divide by pixelSizeM for ratio)
-        float[] slopeRatio = computeSlopeRatio(elevPadded, H, W, pixelSizeM);
+        float[] slopeRatio = biomeElevPadded != null
+                ? computeSlopeRatio(biomeElevPadded, H, W, pixelSizeM, SMOOTH_SLOPE_GAIN)
+                : computeSlopeRatio(elevPadded, H, W, pixelSizeM, 1f);
         boolean hasCurrents = climate.length >= 6 * H * W;
         boolean hasCoarse = climate.length >= 7 * H * W;
         BiomePatches patches = BiomePatches.forSeed(seed);
@@ -168,11 +191,13 @@ public final class BiomeClassifier {
             for (int c = 0; c < W; c++) {
                 int idx = r * W + c;
                 float elevVal   = elev[idx];
-                float altM      = Math.max(0f, elevVal);
+                float elevB     = biomeElevPadded != null ? biomeElevPadded[(r + 1) * (W + 2) + c + 1] : elevVal;
+                float altM      = Math.max(0f, elevB);
                 float slope     = slopeRatio[idx];
 
                 // Climate channels: [0]=temp, [1]=t_season, [2]=precip, [3]=p_cv
-                float temp     = climate[idx] + tempNoise[idx];
+                // At the smoothed height (lapse rate 6.5 C/km), so snow lines and cold bands don't trace single ridges.
+                float temp     = climate[idx] + tempNoise[idx] - LAPSE_C_PER_M * (elevB - elevVal);
                 float tSeason  = climate[H * W + idx];
                 float precip   = Math.max(0f, climate[2 * H * W + idx]) * precipNoiseFact[idx];
                 float pCV      = climate[3 * H * W + idx];
@@ -368,7 +393,7 @@ public final class BiomeClassifier {
         return id >= WARM_OCEAN && id <= DEEP_FROZEN_OCEAN;
     }
 
-    private static float[] computeSlopeRatio(float[] elevPadded, int H, int W, float pixelSizeM) {
+    private static float[] computeSlopeRatio(float[] elevPadded, int H, int W, float pixelSizeM, float gain) {
         // Sobel kernels / 8 applied to (H+2, W+2) padded array → (H, W) output
         float[] slope = new float[H * W];
         int PW = W + 2;
@@ -384,7 +409,7 @@ public final class BiomeClassifier {
                         dy += v * sy[kr * 3 + kc];
                     }
                 dx /= 8f; dy /= 8f;
-                slope[r * W + c] = (float) Math.sqrt(dx * dx + dy * dy) / pixelSizeM;
+                slope[r * W + c] = gain * (float) Math.sqrt(dx * dx + dy * dy) / pixelSizeM;
             }
         }
         return slope;
