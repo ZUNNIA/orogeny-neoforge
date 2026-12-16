@@ -30,10 +30,10 @@ public final class BiomeClassifier {
     private static final FastNoiseLite EDGE_TEMP = BiomePatches.fbm(8111, 1f / 5000f, 6, 0.55f);
     private static final FastNoiseLite EDGE_RAIN = BiomePatches.fbm(8222, 1f / 5000f, 6, 0.55f);
     private static final float EDGE_TEMP_C = 0.9f, EDGE_RAIN_SHARE = 0.18f;
-    /** Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse). Was 26. */
-    public static final float TROPICAL_C = 18.2f;
-    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12. */
-    static final float TEMPERATE_C = 5.6f;
+    /** Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse). Was 26, then 18.2. */
+    public static final float TROPICAL_C = 20.15f;
+    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12, then 5.6. */
+    static final float TEMPERATE_C = 8.0f;
     /** Tropical sparse-tree land drier than this (effective tree moisture) is savanna rather than jungle. */
     static final float TROPICAL_SAVANNA_M = 0.25f;
 
@@ -244,9 +244,10 @@ public final class BiomeClassifier {
                 boolean mountains = altM > 2500f + 120f * heightJitter;
                 boolean lowland   = altM < 200f + 130f * heightJitter;
                 boolean frozen    = temp < -5f;
-                // Climate-group shares (Dec 15, Calvin's targets: tropical 20, arid 15, temperate 33, continental 25,
-                // polar 7 % of zonal land, savanna counted as arid): tropical from TROPICAL_C, temperate from TEMPERATE_C.
-                // With TROPICAL_C under 20, "warm" is empty and everything from TROPICAL_C up is "hot" (tropical).
+                // Climate-group shares (Dec 15, Calvin's targets, retuned the same evening: tropical 15, arid 15,
+                // temperate 35, continental 28, polar 7 % of zonal land, savanna counted as arid; measured 15.0, 14.4,
+                // 35.4, 28.0, 7.1 on seed 6769420's coarse climate): tropical from TROPICAL_C, temperate from TEMPERATE_C.
+                // With TROPICAL_C just over 20, "warm" is a sliver and everything from TROPICAL_C up is "hot" (tropical).
                 boolean hot       = temp >= TROPICAL_C;
                 boolean cold      = temp >= -5f && temp < 5f;
                 boolean cool      = temp >= 5f  && temp < TEMPERATE_C;

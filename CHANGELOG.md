@@ -8,7 +8,7 @@
 - Both rules apply to structures from other mods too, as long as they build at the surface. Underground structures (strongholds, mineshafts, trial chambers, ancient cities) are unchanged. `/locate` and maps agree with what generates.
 
 ### Biomes
-- Climate groups closer to a real-world balance: about 20% tropical, 15% arid, 33% temperate, 25% continental and 7% polar land. Jungles and other tropical biomes are much more common (they now start at an average temperature of about 18 °C instead of 26 °C), and dry tropical lowlands become savanna.
+- Climate groups rebalanced: about 15% tropical, 15% arid, 35% temperate, 28% continental and 7% polar land. Jungles and other tropical biomes are more common (they now start at an average temperature of about 20 °C instead of 26 °C), dry tropical lowlands become savanna, and temperate forest gives way to taiga below about 8 °C.
 - Mirage isles are now much rarer than mushroom islands (about 25 times rarer than before).
 - Desert dunes are the same size in blocks at every world scale (about 130-230 blocks apart and up to ~16 blocks tall), so at scales 2-5 they are rolling sand hills instead of tight rings of one-block sand steps.
 
