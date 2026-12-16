@@ -30,6 +30,12 @@ public final class BiomeClassifier {
     private static final FastNoiseLite EDGE_TEMP = BiomePatches.fbm(8111, 1f / 5000f, 6, 0.55f);
     private static final FastNoiseLite EDGE_RAIN = BiomePatches.fbm(8222, 1f / 5000f, 6, 0.55f);
     private static final float EDGE_TEMP_C = 0.9f, EDGE_RAIN_SHARE = 0.18f;
+    /** Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse). Was 26. */
+    public static final float TROPICAL_C = 18.2f;
+    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12. */
+    static final float TEMPERATE_C = 5.6f;
+    /** Tropical sparse-tree land drier than this (effective tree moisture) is savanna rather than jungle. */
+    static final float TROPICAL_SAVANNA_M = 0.25f;
 
     /** Small-scale wobble of the edge of lake ice (degrees C), in blocks: bays and tongues a few blocks to tens across. */
     private static final FastNoiseLite ICE_EDGE = BiomePatches.fbm(8333, 1f / 45f, 4, 0.55f);
@@ -238,11 +244,14 @@ public final class BiomeClassifier {
                 boolean mountains = altM > 2500f + 120f * heightJitter;
                 boolean lowland   = altM < 200f + 130f * heightJitter;
                 boolean frozen    = temp < -5f;
+                // Climate-group shares (Dec 15, Calvin's targets: tropical 20, arid 15, temperate 33, continental 25,
+                // polar 7 % of zonal land, savanna counted as arid): tropical from TROPICAL_C, temperate from TEMPERATE_C.
+                // With TROPICAL_C under 20, "warm" is empty and everything from TROPICAL_C up is "hot" (tropical).
+                boolean hot       = temp >= TROPICAL_C;
                 boolean cold      = temp >= -5f && temp < 5f;
-                boolean cool      = temp >= 5f  && temp < 12f;
-                boolean temperate = temp >= 12f && temp < 20f;
-                boolean warm      = temp >= 20f && temp < 26f;
-                boolean hot       = temp >= 26f;
+                boolean cool      = temp >= 5f  && temp < TEMPERATE_C;
+                boolean temperate = temp >= TEMPERATE_C && temp < 20f && !hot;
+                boolean warm      = temp >= 20f && !hot;
 
                 short biome = PLAINS;
 
@@ -278,7 +287,9 @@ public final class BiomeClassifier {
                         else if (treeMoisture < 0.35f || precip < 350f) biome = GROVE;
                         else biome = PLAINS;
                     } else if (treesSparse || treesForest) {
-                        if (hot) biome = JUNGLE;
+                        // Tropical land with few trees is savanna, the rest jungle (sparse jungle at its drier edge).
+                        if (hot && treesSparse && !slopeMedium && effTreeMoisture < TROPICAL_SAVANNA_M) biome = SAVANNA;
+                        else if (hot) biome = JUNGLE;
                         else if (warm && treesSparse && !slopeMedium) biome = SAVANNA;
                         else if (warm && treesForest) biome = FOREST_SPARSE;
                         else if (temperate) biome = FOREST_SPARSE;
