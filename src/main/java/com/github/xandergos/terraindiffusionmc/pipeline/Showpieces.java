@@ -25,8 +25,12 @@ public final class Showpieces {
     /** Surface tags (shared numbering with {@link OceanFeatures} and {@link Landforms}). */
     public static final byte TAG_GEOTHERMAL = 27, TAG_MIRAGE = 28;
 
-    /** Chance a landform cell with a suitable basin gets a geothermal basin, and one with warm open ocean mirage isles. */
-    static final double GEO_CHANCE = 0.35, MIRAGE_CHANCE = 0.3;
+    /**
+     * Chance a landform cell with a suitable basin gets a geothermal basin, and one with warm open ocean mirage isles.
+     * Mirage isles were 0.3: about 4.7 groups per million km2 on Calvin's seed, nine times the mushroom islands (about
+     * 0.5 per million km2). Calvin (Dec 15): rarer than mushroom islands, so about a third of their rate.
+     */
+    static final double GEO_CHANCE = 0.35, MIRAGE_CHANCE = 0.012;
 
     /** Coarse map and model access (from the pipeline). */
     public interface Source {
