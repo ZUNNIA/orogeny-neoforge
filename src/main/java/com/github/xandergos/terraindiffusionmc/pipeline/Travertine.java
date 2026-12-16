@@ -6,20 +6,18 @@ package com.github.xandergos.terraindiffusionmc.pipeline;
  * held in by the bench's downhill rim (world/ColorfulSurfaces fills them with water), all in white calcite
  * ({@link RegionalBiomes#TRAVERTINE_TERRACES}).
  *
- * <p>One candidate spot per {@link #CELL_M}-metre cell (hash of the cell and seed), a ragged disc 1-1.6 km across; only
+ * <p>One candidate spot per {@link #CELL_M}-metre cell (hash of the cell and seed), a ragged disc 40-110 m across; only
  * columns already in a host biome and away from rivers are stepped. The step is a pointwise remap of each column's
  * height (rounded down to a whole block), so neighbouring tiles agree; it only ever lowers, by less than one block.
  */
 public final class Travertine {
 
     /** Cell size (m) and the chance that a cell holds a terrace spot. */
-    // Dec 15 (Calvin: no biome under 100 blocks across): fields 1-1.6 km across, one per 3 km cell at most (were
-    // spots 40-110 m across, one per 500 m cell at a chance of 0.5).
-    static final float CELL_M = 3000f;
-    static final float CHANCE = 0.35f;
-    static final float MIN_R_M = 500f, ADD_R_M = 300f;
+    static final float CELL_M = 500f;
+    static final float CHANCE = 0.5f;
+    static final float MIN_R_M = 20f, ADD_R_M = 35f;
 
-    private static final FastNoiseLite EDGE = noise(7801, 1f / 1500f);   // was 1/25: the ragged edge now wanders on the field's own scale
+    private static final FastNoiseLite EDGE = noise(7801, 1f / 25f);
 
     private Travertine() {
     }

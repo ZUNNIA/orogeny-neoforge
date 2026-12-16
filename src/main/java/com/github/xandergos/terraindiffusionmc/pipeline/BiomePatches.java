@@ -66,11 +66,10 @@ final class BiomePatches {
     static final float WINDSWEPT_FOREST_SHARE = 0.30f;
 
     // ---- Patch sizes: noise base wavelength in metres (features come out about half that across) ----
-    // Dec 15 (Calvin): patches inside other biomes a quarter larger (were 7500, 4500, 6500 and 5500).
-    private static final float MEADOW_SIZE_M = 9400f;
-    private static final float SMALL_SIZE_M = 5600f;
-    private static final float FOREST_SIZE_M = 8100f;
-    private static final float PALE_SIZE_M = 6900f;   // was 2400, then 5500
+    private static final float MEADOW_SIZE_M = 7500f;
+    private static final float SMALL_SIZE_M = 4500f;
+    private static final float FOREST_SIZE_M = 6500f;
+    private static final float PALE_SIZE_M = 5500f;   // was 2400
 
     private final Patch meadow, sunflower, cherry, dark, pale, dappled, birch, oldBirch, flower, oldTaiga, bamboo,
             gravelly, windsweptForest, savannaPlateau;
@@ -104,9 +103,8 @@ final class BiomePatches {
         gravelly = new Patch(s + 112, FOREST_SIZE_M);
         windsweptForest = new Patch(s + 113, SMALL_SIZE_M);
         savannaPlateau = new Patch(s + 114, FOREST_SIZE_M);
-        // Dec 15: wider wobbles (were 2500 and 1200 x SIZE), so the lines they bend leave no islands under 100 blocks.
-        jitterA = fbm(s + 120, 1f / (5000f * SIZE), 2);
-        jitterB = fbm(s + 121, 1f / (4000f * SIZE), 2);
+        jitterA = fbm(s + 120, 1f / (2500f * SIZE), 2);
+        jitterB = fbm(s + 121, 1f / (1200f * SIZE), 2);
     }
 
     static BiomePatches forSeed(long seed) {
@@ -140,42 +138,42 @@ final class BiomePatches {
             case BiomeClassifier.PLAINS: {
                 // Meadow first: it is the big carve-out of mid-elevation grassland, with the odd cherry grove in it.
                 float sm = meadowSuit(altM, slope, temp, treeMoisture);
-                if (sm >= GATE && meadow.in(xm, zm, MEADOW_SHARE)) return cherryInMeadow(xm, zm, altM, slope, temp);
+                if (sm > 0f && meadow.in(xm, zm, MEADOW_SHARE * sm)) return cherryInMeadow(xm, zm, altM, slope, temp);
                 // Sunflowers on the moister lowland temperate grassland (prairie and steppe).
                 float ss = (1f - ramp(altM, 700f, 1100f)) * ramp(temp, 9f, 12f) * (1f - ramp(temp, 21f, 24f))
                         * ramp(treeMoisture, 0.10f, 0.16f) * (1f - ramp(slope, 0.15f, 0.3f));
-                if (ss >= GATE && sunflower.in(xm, zm, SUNFLOWER_SHARE)) return BiomeClassifier.SUNFLOWER_PLAINS;
+                if (ss > 0f && sunflower.in(xm, zm, SUNFLOWER_SHARE * ss)) return BiomeClassifier.SUNFLOWER_PLAINS;
                 return base;
             }
             case BiomeClassifier.FOREST: {
                 float sc = cherrySuit(altM, slope, temp, treeMoisture);
-                if (sc >= GATE && cherry.in(xm, zm, CHERRY_SHARE)) return BiomeClassifier.CHERRY_GROVE;
+                if (sc > 0f && cherry.in(xm, zm, CHERRY_SHARE * sc)) return BiomeClassifier.CHERRY_GROVE;
                 float sd = ramp(effMoisture, 0.85f, 1.05f) * ramp(temp, 11f, 13f) * (1f - ramp(temp, 19f, 21f))
                         * (1f - ramp(slope, 0.3f, 0.5f));
                 // The pale garden's suitability is flattened (it reaches full strength well inside the dark forest's
                 // climate) so its edges don't shrink a blob to slivers.
-                if (sd >= GATE && pale.in(trueXm, trueZm, PALE_SHARE)) return BiomeClassifier.PALE_GARDEN;
-                if (sd >= GATE && dark.in(xm, zm, DARK_SHARE)) return BiomeClassifier.DARK_FOREST;
+                if (sd > 0f && pale.in(trueXm, trueZm, PALE_SHARE * Math.min(1f, sd * 2f))) return BiomeClassifier.PALE_GARDEN;
+                if (sd > 0f && dark.in(xm, zm, DARK_SHARE * sd)) return BiomeClassifier.DARK_FOREST;
                 float sb = (1f - ramp(temp, 15f, 18f)) * ramp(treeMoisture, 0.6f, 0.8f);
-                if (sb >= GATE && birch.in(xm, zm, BIRCH_SHARE)) {
+                if (sb > 0f && birch.in(xm, zm, BIRCH_SHARE * sb)) {
                     float so = ramp(treeMoisture, 1.0f, 1.3f) * (1f - ramp(slope, 0.15f, 0.3f));
-                    return so >= GATE && oldBirch.in(xm, zm, OLD_BIRCH_SHARE)
+                    return so > 0f && oldBirch.in(xm, zm, OLD_BIRCH_SHARE * so)
                             ? BiomeClassifier.OLD_GROWTH_BIRCH_FOREST : BiomeClassifier.BIRCH_FOREST;
                 }
                 float sf = ramp(temp, 13f, 15f) * (1f - ramp(slope, 0.15f, 0.3f));
-                if (sf >= GATE && flower.in(xm, zm, FLOWER_SHARE)) return BiomeClassifier.FLOWER_FOREST;
+                if (sf > 0f && flower.in(xm, zm, FLOWER_SHARE * sf)) return BiomeClassifier.FLOWER_FOREST;
                 return base;
             }
             case BiomeClassifier.FOREST_SPARSE: {
                 float sc = cherrySuit(altM, slope, temp, treeMoisture);
-                if (sc >= GATE && cherry.in(xm, zm, CHERRY_SHARE)) return BiomeClassifier.CHERRY_GROVE;
+                if (sc > 0f && cherry.in(xm, zm, CHERRY_SHARE * sc)) return BiomeClassifier.CHERRY_GROVE;
                 float sp = dappledSuit(altM, slope, temp, effMoisture);
-                if (sp >= GATE && dappled.in(xm, zm, DAPPLED_SHARE)) return BiomeClassifier.DAPPLED_FOREST;
+                if (sp > 0f && dappled.in(xm, zm, DAPPLED_SHARE * sp)) return BiomeClassifier.DAPPLED_FOREST;
                 return base;
             }
             case BiomeClassifier.TAIGA: {
                 float so = ramp(effMoisture, 0.9f, 1.1f) * (1f - ramp(slope, 0.35f, 0.55f));
-                if (so >= GATE && oldTaiga.in(xm, zm, OLD_TAIGA_SHARE)) {
+                if (so > 0f && oldTaiga.in(xm, zm, OLD_TAIGA_SHARE * so)) {
                     // Pine on milder, lower ground; spruce where colder or higher. The split wanders by ~2 °C.
                     float mild = temp - altM / 600f + 2f * jitterA.GetNoise(xm, zm);
                     return mild > 3f ? BiomeClassifier.OLD_GROWTH_PINE_TAIGA : BiomeClassifier.OLD_GROWTH_SPRUCE_TAIGA;
@@ -185,16 +183,16 @@ final class BiomePatches {
             case BiomeClassifier.TAIGA_SPARSE: {
                 // Mountain sparse taiga on steep ground: windswept forest.
                 float sw = ramp(altM, 2300f, 2700f) * ramp(slope, 0.4f, 0.55f);
-                if (sw >= GATE && windsweptForest.in(xm, zm, WINDSWEPT_FOREST_SHARE)) return BiomeClassifier.WINDSWEPT_FOREST;
+                if (sw > 0f && windsweptForest.in(xm, zm, WINDSWEPT_FOREST_SHARE * sw)) return BiomeClassifier.WINDSWEPT_FOREST;
                 float sp = dappledSuit(altM, slope, temp, effMoisture);
-                if (sp >= GATE && dappled.in(xm, zm, DAPPLED_SHARE)) return BiomeClassifier.DAPPLED_FOREST;
+                if (sp > 0f && dappled.in(xm, zm, DAPPLED_SHARE * sp)) return BiomeClassifier.DAPPLED_FOREST;
                 return base;
             }
             case BiomeClassifier.JUNGLE: {
                 // Sparse jungle at the drier edges (a wandering moisture line), bamboo on the wettest ground.
                 if (effMoisture < 0.55f + 0.12f * jitterB.GetNoise(xm, zm)) return BiomeClassifier.SPARSE_JUNGLE;
                 float sb = ramp(effMoisture, 1.0f, 1.3f) * (1f - ramp(slope, 0.25f, 0.45f));
-                if (sb >= GATE && bamboo.in(xm, zm, BAMBOO_SHARE)) return BiomeClassifier.BAMBOO_JUNGLE;
+                if (sb > 0f && bamboo.in(xm, zm, BAMBOO_SHARE * sb)) return BiomeClassifier.BAMBOO_JUNGLE;
                 return base;
             }
             case BiomeClassifier.SAVANNA: {
@@ -202,13 +200,13 @@ final class BiomePatches {
                 float j = jitterA.GetNoise(xm, zm);
                 if (altM > 500f + 200f * j && slope > 0.35f) return BiomeClassifier.WINDSWEPT_SAVANNA;
                 float sq = ramp(altM, 600f, 1000f) * (1f - ramp(slope, 0.12f, 0.22f));
-                if (sq >= GATE && savannaPlateau.in(xm, zm, SAVANNA_PLATEAU_SHARE)) return BiomeClassifier.SAVANNA_PLATEAU;
+                if (sq > 0f && savannaPlateau.in(xm, zm, SAVANNA_PLATEAU_SHARE * sq)) return BiomeClassifier.SAVANNA_PLATEAU;
                 return base;
             }
             case BiomeClassifier.WINDSWEPT_HILLS: {
                 // Barren high ground: gravel where dry (hot or cold), bare windswept hills where moister but too cold.
                 float sg = 1f - ramp(treeMoisture, 0.12f, 0.3f);
-                if (sg >= GATE && gravelly.in(xm, zm, GRAVELLY_SHARE)) return BiomeClassifier.WINDSWEPT_GRAVELLY_HILLS;
+                if (sg > 0f && gravelly.in(xm, zm, GRAVELLY_SHARE * sg)) return BiomeClassifier.WINDSWEPT_GRAVELLY_HILLS;
                 return base;
             }
             case BiomeClassifier.FROZEN_PEAKS: {
@@ -256,7 +254,7 @@ final class BiomePatches {
     private short cherryInMeadow(float xm, float zm, float altM, float slope, float temp) {
         float sc = ramp(altM, 500f, 900f) * ramp(temp, 8f, 10f) * (1f - ramp(temp, 16f, 18f))
                 * (1f - ramp(slope, 0.3f, 0.5f));
-        if (sc >= GATE && cherry.in(xm, zm, 0.5f * CHERRY_SHARE)) return BiomeClassifier.CHERRY_GROVE;
+        if (sc > 0f && cherry.in(xm, zm, 0.5f * CHERRY_SHARE * sc)) return BiomeClassifier.CHERRY_GROVE;
         return BiomeClassifier.MEADOW;
     }
 
@@ -275,9 +273,7 @@ final class BiomePatches {
      * as ragged zoomed in as out. The pale garden is left as it was.
      */
     private static final float WARP_M = 9000f * SIZE / 2.5f, WARP_AMP_M = WARP_M * 0.36f;
-    // Dec 15: 2 octaves (were 7, down to tens of metres): the borders still wander, but leave no slivers narrower than
-    // about 100 blocks (Calvin).
-    private static final FastNoiseLite WARP_X = fbm(31337, 1f / WARP_M, 2, 0.52f), WARP_Z = fbm(73313, 1f / WARP_M, 2, 0.52f);
+    private static final FastNoiseLite WARP_X = fbm(31337, 1f / WARP_M, 7, 0.52f), WARP_Z = fbm(73313, 1f / WARP_M, 7, 0.52f);
 
     /** The position (metres) to read biome zones at for world position (xm, zm), into {@code out}. */
     static void warp(float xm, float zm, float[] out) {
@@ -302,14 +298,7 @@ final class BiomePatches {
 
     /** Fractal gain and octaves of the patch noises, and of the smooth-edged ones (pale garden). */
     private static final float PATCH_GAIN = 0.5f, SMOOTH_GAIN = 0.4f;
-    /**
-     * Suitability a pixel needs to take a patch (Dec 15). The share used to be scaled by the suitability, so where the
-     * suitability fell off a patch shrank to the noise's peaks: scattered specks a few blocks across. Now the patch is
-     * all or nothing on the suitability's halfway line, which is as smooth as the climate and the smoothed ground.
-     */
-    static final float GATE = 0.5f;
-    // Dec 15: 2 octaves (were 4): the finest octave of a 5.6 km patch was 1.4 km across and left specks at the edges.
-    private static final int PATCH_OCTAVES = 2, SMOOTH_OCTAVES = 2;
+    private static final int PATCH_OCTAVES = 4, SMOOTH_OCTAVES = 3;
 
     /**
      * One patch field: a noise and the empirical distribution of its values, so a share converts to a threshold

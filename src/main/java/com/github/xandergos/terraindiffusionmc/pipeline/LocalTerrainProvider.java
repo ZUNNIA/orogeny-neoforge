@@ -1184,9 +1184,8 @@ public final class LocalTerrainProvider {
 
         float[][] rd = riverDistances(elevFlat, i1, j1, H, W, 1);
         boolean[] snow = new boolean[H * W];
-        float[] biomeElev = pipeline.biomeElevation(i1 - 1, j1 - 1, i2 + 1, j2 + 1);
         short[] biomeFlat = BiomeClassifier.classify(elevFlat, climate, i1, j1, elevPadded, H, W, NATIVE_RESOLUTION, getSeed(),
-                rd == null ? null : rd[0], rd == null ? null : rd[1], snow, biomeElev);
+                rd == null ? null : rd[0], rd == null ? null : rd[1], snow);
         CoastShaper.apply(elevMargin2D, M, M, H, W, 1, i1, j1, climate, elevFlat, biomeFlat,
                 riverMouthMask(elevFlat, i1, j1, H, W, 1));
         DeltaShaper.apply(deltaPlansNear(elevFlat, i1, j1, H, W, 1), elevFlat, biomeFlat, climate, i1, j1, H, W, 1);
@@ -1271,13 +1270,8 @@ public final class LocalTerrainProvider {
         t0 = TerraPerf.start();
         float[][] rd = riverDistances(elevSmooth, i1, j1, H, W, scale);
         boolean[] snow = new boolean[H * W];
-        // The ground the biomes see (smoothed over ~600 m, WorldPipeline#biomeElevation), at block resolution: the same
-        // native window and the same bicubic resize as the terrain, so neighbouring tiles agree.
-        float[][] biomeElevUp = LaplacianUtils.bicubicResize(to2D(pipeline.biomeElevation(i1p, j1p, i2p, j2p), nH, nW),
-                nH * scale, nW * scale);
-        float[] biomeElev = cropFlat(biomeElevUp, cropI1 - 1, cropJ1 - 1, H + 2, W + 2, nH * scale, nW * scale);
         short[] biomeFlat = BiomeClassifier.classify(elevSmooth, climate, i1, j1, elevPadded, H, W, pixelSizeM, getSeed(),
-                rd == null ? null : rd[0], rd == null ? null : rd[1], snow, biomeElev);
+                rd == null ? null : rd[0], rd == null ? null : rd[1], snow);
         TerraPerf.end("tile.biomes", t0);
         t0 = TerraPerf.start();
         CoastShaper.apply(elevUp, cropI1, cropJ1, H, W, scale, i1, j1, climate, elevOut, biomeFlat,

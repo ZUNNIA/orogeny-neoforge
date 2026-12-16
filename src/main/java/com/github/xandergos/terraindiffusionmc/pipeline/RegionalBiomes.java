@@ -116,14 +116,13 @@ public final class RegionalBiomes {
      * each forest averages ~110 km2 (was ~10) of suitable ground at the default biome size, with a slightly larger share
      * so they don't become much rarer.
      */
-    private static final float REDWOODS_M = 16000f;   // was 10000 (Dec 15, x1.6)
+    private static final float REDWOODS_M = 10000f;
     static final float ASPEN_SHARE = 0.45f, MOORLAND_SHARE = 0.4f, STEPPE_SHARE = 0.5f, PRAIRIE_SHARE = 0.5f;
     static final float MEDITERRANEAN_SHARE = 0.65f, TROPICAL_DRY_SHARE = 0.6f, ROCKY_DESERT_SHARE = 0.7f;
     /** v1.3 rare land biomes. */
     static final float PAINTED_SHARE = 0.1f, OASIS_SHARE = 0.06f, BLOOMING_PLATEAU_SHARE = 0.15f;
     static final float BLOOMING_VALLEY_SHARE = 0.12f, LUSH_VALLEY_SHARE = 0.15f;
-    // Dec 15 (Calvin): biomes take up more ground when they appear, 1.6 times the size (were 12000, 6500 and 3500).
-    private static final float BROAD_M = 19000f, MID_M = 10500f, SMALL_M = 5600f;
+    private static final float BROAD_M = 12000f, MID_M = 6500f, SMALL_M = 3500f;
     /** Colourful biomes (Dec 9). */
     static final float JACARANDA_SHARE = 0.2f, RHODODENDRON_SHARE = 0.3f, MAPLE_SHARE = 0.3f, LAVENDER_SHARE = 0.14f;
     static final float SUPERBLOOM_SHARE = 0.08f, ALPINE_MEADOW_SHARE = 0.4f, ORCHID_SHARE = 0.3f;
@@ -140,7 +139,7 @@ public final class RegionalBiomes {
     /** Painted mountains come as whole ranges (Dec 8, with the red desert; it was {@link #MID_M}). */
     private static final float PAINTED_M = 20000f;
     /** Oases are small: ~1.2 km wavelength after the biome size factor, patches a few hundred metres across. */
-    private static final float OASIS_M = 2500f;   // was 500: oases 100+ blocks across (Dec 15)
+    private static final float OASIS_M = 500f;
 
     private static final short PLAINS = BiomeClassifier.PLAINS, SNOWY_PLAINS = BiomeClassifier.SNOWY_PLAINS;
     private static final short GROVE = BiomeClassifier.GROVE, DESERT = BiomeClassifier.DESERT;
@@ -312,7 +311,7 @@ public final class RegionalBiomes {
                 rule(s, ROCKY_DESERT, MID_M, ROCKY_DESERT_SHARE, p -> Math.max(ramp(p.slope, 0.06f, 0.15f),
                         0.7f * ramp(p.altM, 500f, 900f)), DESERT),
         };
-        riverJitter = BiomePatches.fbm(s + 99, 1f / 3000f, 2);   // was 1/900 (Dec 15)
+        riverJitter = BiomePatches.fbm(s + 99, 1f / 900f, 2);
     }
 
     /** Warm with dry summers (rain concentrated in a few months): Mediterranean scrub, and lavender inside it. */
@@ -345,8 +344,7 @@ public final class RegionalBiomes {
         for (Rule r : rules) {
             if (!r.parent(base)) continue;
             float s = r.suit.at(p);
-            // All or nothing on the suitability's halfway line (Dec 15; see BiomePatches#GATE).
-            if (s >= BiomePatches.GATE && r.patch.in(p.xm, p.zm, r.share)) return r.id;
+            if (s > 0f && r.patch.in(p.xm, p.zm, r.share * s)) return r.id;
         }
         return base;
     }
@@ -358,9 +356,9 @@ public final class RegionalBiomes {
      * {@link #RIVERSIDE_JITTER_PX}. Channels through dry land are mostly streams (the hydrology sizes rivers by
      * rain-weighted runoff), so streams count too (Calvin found none along rivers only, Oct 21).
      */
-    static final float RIVERSIDE_PX = 17f, RIVERSIDE_JITTER_PX = 4f;
+    static final float RIVERSIDE_PX = 3f, RIVERSIDE_JITTER_PX = 1.5f;
     /** Floodplain forest reaches this far (native pixels, ~210 m) from a river or main river, plus jitter. */
-    static final float FLOODPLAIN_PX = 20f, FLOODPLAIN_JITTER_PX = 5f;
+    static final float FLOODPLAIN_PX = 7f, FLOODPLAIN_JITTER_PX = 3f;
 
     /** River forests only below this temperature (°C, ± ~2 by noise). */
     static final float RIVER_FOREST_MAX_TEMP = 20f;
@@ -392,9 +390,7 @@ public final class RegionalBiomes {
         // Both are temperate woods (oak, poplar, swamp oak, birch): none in the tropics, where they looked pasted into
         // jungle and savanna (Calvin, Oct 25). The limit wanders by a couple of degrees.
         if (temp + 2f * j >= RIVER_FOREST_MAX_TEMP) return b;
-        // Dec 15: along rivers and main rivers only (it was every stream too) and 17 native pixels each side (was 3,
-        // about 9 blocks at scale 3), so the strip is over 100 blocks wide (Calvin).
-        if (dryLand(b) && distMain <= RIVERSIDE_PX + RIVERSIDE_JITTER_PX * j) return RIVERSIDE_FOREST;
+        if (dryLand(b) && distRiver <= RIVERSIDE_PX + RIVERSIDE_JITTER_PX * j) return RIVERSIDE_FOREST;
         if (wetLowland(b) && treeMoisture > 0.5f && altM < 300f && slope < 0.08f
                 && distMain <= FLOODPLAIN_PX + FLOODPLAIN_JITTER_PX * j) return FLOODPLAIN_FOREST;
         return b;

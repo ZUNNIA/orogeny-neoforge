@@ -44,10 +44,8 @@ public final class BiomeMap {
             }
         }
         float[][] rd = LocalTerrainProvider.getInstance().riverDistances(elev, i1, j1, H, W, 1);
-        float[] biomeElev = p.biomeElevation(i1 - 1, j1 - 1, i2 + 1, j2 + 1);
         short[] biomes = BiomeClassifier.classify(elev, climate, i1, j1, elevPadded, H, W,
-                WorldPipelineModelConfig.nativeResolution(), p.getSeed(), rd == null ? null : rd[0], rd == null ? null : rd[1],
-                null, biomeElev);
+                WorldPipelineModelConfig.nativeResolution(), p.getSeed(), rd == null ? null : rd[0], rd == null ? null : rd[1]);
         float[] elevOut = elev.clone();
         CoastShaper.apply(elev2D, M, M, H, W, 1, i1, j1, climate, elevOut, biomes, null);
         // Mushroom islands, from the ocean features' surface tags.

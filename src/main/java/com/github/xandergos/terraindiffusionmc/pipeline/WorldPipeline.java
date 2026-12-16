@@ -1201,46 +1201,6 @@ public final class WorldPipeline implements AutoCloseable {
     // Elevation
     // =========================================================================
 
-    /** Gaussian width (native pixels, about 600 m) of the ground the biomes see; see {@link #biomeElevation}. */
-    public static final int BIOME_SMOOTH_PX = 20;
-
-    /**
-     * The model's ground over native pixels [i1, i2) x [j1, j2), smoothed with a Gaussian of {@link #BIOME_SMOOTH_PX}
-     * (Dec 15, Calvin: no biome narrower than 100 blocks). The classifier takes its height bands, slopes and the
-     * temperature it uses for biomes from this, so a biome border no longer traces a single ridge, gully or crag.
-     * Computed from {@link #computeElev} with a margin of three widths, so it is translation-consistent: neighbouring
-     * tiles get the same values. Leaves out the ocean features and landforms, which change no inland biome height band
-     * enough to matter at this scale.
-     */
-    public float[] biomeElevation(int i1, int j1, int i2, int j2) {
-        int H = i2 - i1, W = j2 - j1, s = BIOME_SMOOTH_PX, m = 3 * s;
-        int HH = H + 2 * m, WW = W + 2 * m;
-        float[] e = computeElev(i1 - m, j1 - m, i2 + m, j2 + m);
-        float[] k = new float[2 * m + 1];
-        double sum = 0;
-        for (int d = -m; d <= m; d++) { k[d + m] = (float) Math.exp(-0.5 * d * d / ((double) s * s)); sum += k[d + m]; }
-        for (int d = 0; d < k.length; d++) k[d] /= (float) sum;
-        // Rows first (only the rows of the window are needed after the column pass), then columns.
-        float[] rowPass = new float[HH * W];
-        for (int r = 0; r < HH; r++) {
-            int base = r * WW;
-            for (int c = 0; c < W; c++) {
-                float acc = 0;
-                for (int d = 0; d < k.length; d++) acc += k[d] * e[base + c + d];
-                rowPass[r * W + c] = acc;
-            }
-        }
-        float[] out = new float[H * W];
-        for (int r = 0; r < H; r++) {
-            for (int c = 0; c < W; c++) {
-                float acc = 0;
-                for (int d = 0; d < k.length; d++) acc += k[d] * rowPass[(r + d) * W + c];
-                out[r * W + c] = acc;
-            }
-        }
-        return out;
-    }
-
     private float[] computeElev(int i1, int j1, int i2, int j2) {
         int lc = LATENT_COMPRESSION;
         float sigma = 5.0f;
