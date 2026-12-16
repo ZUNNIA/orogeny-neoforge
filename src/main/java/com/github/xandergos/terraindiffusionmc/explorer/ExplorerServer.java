@@ -46,6 +46,9 @@ public final class ExplorerServer {
     private static final Gson GSON = new Gson();
 
     private static final String[] CHANNEL_NAMES = {"Elev", "p5", "Temp", "T std", "Precip", "Precip CV"};
+    /** Coarse-map view after the model channels: each pixel's climate group (see {@link ClimateGroups}). */
+    private static final String CLIMATE_CHANNEL_NAME = "Climate";
+    private static final int CLIMATE_CHANNEL = CHANNEL_NAMES.length;
     private static final float NATIVE_RESOLUTION = WorldPipelineModelConfig.nativeResolution();
 
     private static volatile HttpServer SERVER;
@@ -139,7 +142,10 @@ public final class ExplorerServer {
         try {
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("seed", Long.toUnsignedString(LocalTerrainProvider.getSeed()));
-            resp.put("channels", Arrays.asList(CHANNEL_NAMES));
+            List<String> names = new ArrayList<>(Arrays.asList(CHANNEL_NAMES));
+            names.add(CLIMATE_CHANNEL_NAME);   // the climate-group view (ClimateGroups), channel index 6
+            resp.put("channels", names);
+            resp.put("climate_groups", Arrays.asList(ClimateGroups.NAMES));
             resp.put("native_resolution", NATIVE_RESOLUTION);
             resp.put("scale", WorldScaleManager.getCurrentScale());
             sendJson(ex, 200, resp);
@@ -229,8 +235,21 @@ public final class ExplorerServer {
             int ci0 = getInt(q, "ci0", -50), ci1 = getInt(q, "ci1", 50);
             int cj0 = getInt(q, "cj0", -50), cj1 = getInt(q, "cj1", 50);
 
-            float[] data = coarseChannel(ci0, ci1, cj0, cj1, channel);
             int H = ci1 - ci0, W = cj1 - cj0;
+            if (channel == CLIMATE_CHANNEL) {
+                byte[] g = ClimateGroups.groups(ci0, ci1, cj0, cj1, LocalTerrainProvider.getSeed());
+                float[][] rgba = new float[4][H * W];
+                for (int i = 0; i < H * W; i++) {
+                    int[] col = ClimateGroups.COLORS[g[i]];
+                    rgba[0][i] = col[0] / 255f; rgba[1][i] = col[1] / 255f; rgba[2][i] = col[2] / 255f; rgba[3][i] = 1f;
+                }
+                byte[] png = toPng(rgba, H, W);
+                ex.getResponseHeaders().set("Content-Type", "image/png");
+                ex.sendResponseHeaders(200, png.length);
+                ex.getResponseBody().write(png);
+                return;
+            }
+            float[] data = coarseChannel(ci0, ci1, cj0, cj1, channel);
 
             // Precipitation: log1p(max(v,0)) before normalizing (matches Python)
             float[] display = data.clone();
@@ -313,6 +332,18 @@ public final class ExplorerServer {
             resp.put("ci0", ci0); resp.put("ci1", ci1);
             resp.put("cj0", cj0); resp.put("cj1", cj1);
             resp.put("channels", channels);
+            try {
+                byte[] g = ClimateGroups.groups(ci0, ci1, cj0, cj1, LocalTerrainProvider.getSeed());
+                List<List<Integer>> grid = new ArrayList<>();
+                for (int r = 0; r < H; r++) {
+                    List<Integer> row = new ArrayList<>(W);
+                    for (int c = 0; c < W; c++) row.add((int) g[r * W + c]);
+                    grid.add(row);
+                }
+                resp.put("climate", grid);
+            } catch (Exception e) {
+                LOG.warn("climate groups unavailable: {}", e.toString());
+            }
             sendJson(ex, 200, resp);
         } catch (Exception e) {
             sendError(ex, 400, e.getMessage());

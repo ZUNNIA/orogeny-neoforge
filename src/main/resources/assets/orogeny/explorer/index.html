@@ -309,6 +309,9 @@
   .map-img.loading { opacity: 0.35; }
 
   #coarse-img { image-rendering: pixelated; }
+  .climate-legend { position: absolute; left: 6px; bottom: 6px; z-index: 5; background: rgba(0,0,0,0.65); color: #eee;
+    font-size: 11px; padding: 4px 6px; border-radius: 4px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+  .climate-legend span.sw { display: inline-block; width: 10px; height: 10px; margin-right: 5px; vertical-align: -1px; border: 1px solid #0006; }
 
   .map-placeholder {
     position: absolute;
@@ -640,6 +643,7 @@
         <button class="pan-btn btn-up"    id="coarse-up">↑</button>
         <button class="pan-btn btn-left"  id="coarse-left">←</button>
         <div class="map-container" id="coarse-container">
+          <div class="climate-legend" id="climate-legend" style="display:none"></div>
           <img id="coarse-img" class="map-img" alt="coarse map">
           <div class="feat-layer" id="coarse-features"></div>
           <div class="tile-marker" id="tile-marker"></div>
@@ -743,6 +747,7 @@
     seed: null,
     channel: 0,
     channels: [],
+    climateGroups: [],
     nativeResolution: null,
     coordScale: 1,
     coarseOffsetI: 0,
@@ -1006,6 +1011,7 @@
     coarseSpinner.classList.remove('active');
     const { coarseOffsetI: oi, coarseOffsetJ: oj, coarseWindow: w } = state;
     coarseInfo.textContent = `ci=[${oi-w}…${oi+w}], cj=[${oj-w}…${oj+w}]`;
+    updateClimateLegend();
     updateTileMarker();
     loadCoarseData();
     loadFeatures();
@@ -1068,6 +1074,10 @@
     Object.entries(channels).forEach(([name, data]) => {
       html += `<div class="ht-row"><span class="ht-label">${name}</span><span class="ht-val">${data[row][col].toFixed(1)}</span></div>`;
     });
+    if (state.coarseData.climate && state.climateGroups.length) {
+      const g = state.coarseData.climate[row][col];
+      html += `<div class="ht-row"><span class="ht-label">Climate</span><span class="ht-val">${state.climateGroups[g] ?? '?'}</span></div>`;
+    }
     showTooltip(e, html);
   });
   coarseImg.addEventListener('mouseleave', hideTooltip);
@@ -1143,6 +1153,17 @@
       openCaveView(Math.round(j * scale), Math.round(i * scale), 'slice');
     }
   });
+
+  // ── Climate legend (coarse map, Climate view) ──
+  const CLIMATE_COLORS = ['#264680', '#1c8c30', '#e2ba5c', '#94ce68', '#2c685c', '#ecf2fa', '#8c8c8c'];
+  function updateClimateLegend() {
+    const el = document.getElementById('climate-legend');
+    const isClimate = state.channels[state.channel] === 'Climate';
+    el.style.display = isClimate ? '' : 'none';
+    if (!isClimate) return;
+    el.innerHTML = state.climateGroups.map((n, i) =>
+      `<div><span class="sw" style="background:${CLIMATE_COLORS[i]}"></span>${n}</div>`).join('');
+  }
 
   // ── Channel buttons ──
   function buildChannelButtons(names) {
@@ -1783,6 +1804,7 @@
       const data = await res.json();
       state.seed = data.seed;
       state.channels = data.channels;
+      state.climateGroups = data.climate_groups || [];
       state.nativeResolution = data.native_resolution ?? state.nativeResolution;
       // Scale is fixed to the mod's configured value (blocks per native pixel)
       state.coordScale = data.scale || 1;
