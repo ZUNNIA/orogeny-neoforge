@@ -4,7 +4,6 @@ import com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig;
 import com.github.xandergos.terraindiffusionmc.world.InlandWater;
 import com.github.xandergos.terraindiffusionmc.world.StructureSites;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionBiomeSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -169,15 +168,8 @@ public abstract class StructureMixin {
         }
     }
 
-    /** A stable number per structure (by its registry name), so each type is thinned independently. */
+    /** A stable number per structure type (by its registry name), so each type is thinned independently. */
     private static long terra$salt(Structure self, Structure.GenerationContext context) {
-        Object key = null;
-        try {
-            key = context.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(self);
-        } catch (RuntimeException e) {
-            // fall back to the structure type below
-        }
-        if (key == null) key = BuiltInRegistries.STRUCTURE_TYPE.getKey(self.type());
-        return String.valueOf(key).hashCode();
+        return String.valueOf(BuiltInRegistries.STRUCTURE_TYPE.getKey(self.type())).hashCode();
     }
 }
