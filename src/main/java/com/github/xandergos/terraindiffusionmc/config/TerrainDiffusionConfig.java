@@ -189,6 +189,15 @@ public final class TerrainDiffusionConfig {
      * floats or sinks into hills (see {@code world.StructurePads}).
      */
     public static boolean structurePads() { return readBoolean("structures.terrain_pads", true); }
+    /**
+     * How many times farther apart than their own spacing surface structures (vanilla's and any mod's, land and sea)
+     * are, at world scale 3; scaled with world scale and never below 1. See {@code world.StructureSites}.
+     */
+    public static float structureSpacing() {
+        return Math.max(1f, Math.min(5f, readFloat("structures.spacing", 1.8f)));
+    }
+    /** Surface structures rarely start on slopes and practically never on mountainsides or cliffs. */
+    public static boolean structureLevelGround() { return readBoolean("structures.level_ground", true); }
     /** Volcanoes, shields and lava fields (biomes plan v1.4 round A). */
     public static boolean volcanoes() { return readBoolean("landforms.volcanoes", true); }
     /** Valley glaciers and ice caps on cold mountains (biomes plan v1.4 round B). */

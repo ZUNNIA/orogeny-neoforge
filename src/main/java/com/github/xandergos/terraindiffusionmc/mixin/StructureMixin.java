@@ -2,6 +2,9 @@ package com.github.xandergos.terraindiffusionmc.mixin;
 
 import com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig;
 import com.github.xandergos.terraindiffusionmc.world.InlandWater;
+import com.github.xandergos.terraindiffusionmc.world.StructureSites;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionBiomeSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -38,7 +41,8 @@ import java.util.function.Predicate;
  * village could start on what becomes open water. Any structure whose start lands on (or right beside) inland water
  * is skipped, and land structures whose pieces spread over lakes, streams or the sea are skipped too. Shipwrecks,
  * ocean ruins and ocean monuments are not checked for water, but are thinned out (see {@code oceans.structure_frequency}),
- * since Terra's oceans are much larger than vanilla's.
+ * since Terra's oceans are much larger than vanilla's. On top of that, every surface structure (vanilla or modded,
+ * land or sea) follows the universal site rule in {@link StructureSites}: rarer, and kept off slopes and cliffs.
  */
 @Mixin(Structure.class)
 public abstract class StructureMixin {
@@ -120,16 +124,60 @@ public abstract class StructureMixin {
         if (stub == null || stub.isEmpty()) return;
         if (!(context.biomeSource() instanceof TerrainDiffusionBiomeSource)) return;
         Structure self = (Structure) (Object) this;
-        if (terra$isOceanStructure(self)) {
+        boolean ocean = terra$isOceanStructure(self);
+        if (ocean) {
             // Thinned here rather than after generation, so /locate, maps and the actual world all agree.
-            if (!terra$keepOceanStructure(self, context)) cir.setReturnValue(Optional.empty());
-            return;
+            if (!terra$keepOceanStructure(self, context)) {
+                cir.setReturnValue(Optional.empty());
+                return;
+            }
+        } else {
+            try {
+                BlockPos pos = stub.get().position();
+                if (InlandWater.isWaterNear(pos.getX(), pos.getZ(), 4)) {
+                    cir.setReturnValue(Optional.empty());
+                    return;
+                }
+            } catch (RuntimeException e) {
+                // Never let this check break structure generation.
+            }
         }
+        if (!terra$siteAllowed(self, context, stub.get().position(), ocean)) cir.setReturnValue(Optional.empty());
+    }
+
+    /**
+     * The universal surface-structure rule ({@link StructureSites}): every structure that builds at the surface
+     * (vanilla's, and any mod's that uses the surface-structures step) is made rarer, and rarely keeps a start on a
+     * slope, practically never on a mountainside or cliff. Underground structures (strongholds, mineshafts, trial
+     * chambers, ancient cities, trail ruins, buried treasure) are left alone.
+     */
+    private static boolean terra$siteAllowed(Structure self, Structure.GenerationContext context, BlockPos pos,
+                                             boolean knownOcean) {
+        if (self.step() != GenerationStep.Decoration.SURFACE_STRUCTURES) return true;
         try {
-            BlockPos pos = stub.get().position();
-            if (InlandWater.isWaterNear(pos.getX(), pos.getZ(), 4)) cir.setReturnValue(Optional.empty());
+            ChunkPos c = context.chunkPos();
+            long salt = terra$salt(self, context);
+            if (StructureSites.roll(context.seed(), c.x(), c.z(), salt) >= StructureSites.rarityKeep()) return false;
+            if (!TerrainDiffusionConfig.structureLevelGround()) return true;
+            boolean sea = knownOcean || StructureSites.isUnderSea(pos.getX(), pos.getZ());
+            double steep = StructureSites.steepness(pos.getX(), pos.getZ(), sea);
+            if (steep <= 0) return true;
+            return StructureSites.roll(context.seed(), c.x(), c.z(), salt ^ 0x5851F42D4C957F2DL)
+                    < StructureSites.groundKeep(steep);
         } catch (RuntimeException e) {
-            // Never let this check break structure generation.
+            return true;   // Never let this check break structure generation.
         }
+    }
+
+    /** A stable number per structure (by its registry name), so each type is thinned independently. */
+    private static long terra$salt(Structure self, Structure.GenerationContext context) {
+        Object key = null;
+        try {
+            key = context.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(self);
+        } catch (RuntimeException e) {
+            // fall back to the structure type below
+        }
+        if (key == null) key = BuiltInRegistries.STRUCTURE_TYPE.getKey(self.type());
+        return String.valueOf(key).hashCode();
     }
 }
