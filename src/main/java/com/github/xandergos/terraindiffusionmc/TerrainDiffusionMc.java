@@ -55,10 +55,22 @@ public class TerrainDiffusionMc implements ModInitializer {
             if (world.dimension() == Level.OVERWORLD) {
                 WorldScaleManager.initializeForWorld(world);
                 LocalTerrainProvider.init(world.getSeed());
+                // Iceberg plans are saved with the world so they never change once used (Dec 18). Only Orogeny worlds.
+                com.github.xandergos.terraindiffusionmc.world.Icebergs.clearMemory();
+                if (world.getChunkSource().getGenerator().getBiomeSource()
+                        instanceof com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionBiomeSource) {
+                    com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.open(
+                            server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT),
+                            world.getSeed(), WorldScaleManager.clampScale(WorldScaleManager.getCurrentScale()));
+                } else {
+                    com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.close();
+                }
             }
         });
 
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> ExplorerServer.stop());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server ->
+                com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.close());
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
                 {

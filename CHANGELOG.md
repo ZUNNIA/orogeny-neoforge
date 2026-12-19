@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Icebergs
+- Iceberg fields and ice islands are no longer cut off along straight lines. Each area's icebergs are now worked out once and saved with the world (`orogeny/iceberg_plans.bin` in the world folder), so chunks generated later, after a restart, or by pregeneration tools such as Chunky and Distant Horizons always build the same bergs. Before, the plan could come out slightly differently when it was worked out again, and chunks from the two versions met in a straight cut.
+- If working out an area's icebergs fails, it is tried again by the next chunk instead of leaving that area without icebergs for the rest of the session.
+
+Icebergs already cut in an existing world stay cut; delete those chunks to regenerate them.
+
 ## 1.1.1 (Minecraft 26.4)
 
 ### Structures

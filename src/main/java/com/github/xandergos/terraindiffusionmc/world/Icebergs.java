@@ -90,6 +90,9 @@ public final class Icebergs {
         long key = ((long) ri << 32) ^ (rj & 0xffffffffL);
         IcebergPlan p = PLANS.get(key);
         if (p != null) return p;
+        // A plan saved with the world wins over building one again (see IcebergPlanStore).
+        p = IcebergPlanStore.get(seed, scale, ri, rj);
+        if (p != null) return remember(key, p);
         // One thread builds a region's plan; others needing it at the same time wait for that one instead of each
         // building it again (every build queues terrain work on the single inference thread).
         java.util.concurrent.CompletableFuture<IcebergPlan> mine = new java.util.concurrent.CompletableFuture<>();
@@ -97,13 +100,22 @@ public final class Icebergs {
         if (other != null) return other.join();
         try {
             p = PLANS.get(key);
+            if (p == null) p = IcebergPlanStore.get(seed, scale, ri, rj);
             if (p == null) {
                 long t0 = TerraPerf.start();
                 p = buildPlan(seed, ri, rj, scale);
+                if (p == null) p = buildPlan(seed, ri, rj, scale);   // one retry after a failure
                 TerraPerf.end("chunk.icebergPlan", t0);
-                if (PLANS.size() > 256) PLANS.clear();
-                PLANS.put(key, p);
+                if (p == null) {
+                    // Failed twice: nothing is cached or saved, so the next chunk asking tries again. This chunk gets no
+                    // bergs from the region (and may cut one); better than every later chunk agreeing on a wrong
+                    // empty plan, as before Dec 18.
+                    mine.complete(IcebergPlan.EMPTY);
+                    return IcebergPlan.EMPTY;
+                }
+                p = IcebergPlanStore.putIfAbsent(seed, scale, ri, rj, p);
             }
+            p = remember(key, p);
             mine.complete(p);
             return p;
         } catch (Throwable t) {
@@ -114,6 +126,22 @@ public final class Icebergs {
         }
     }
 
+    /**
+     * Keeps a plan in the memory cache. Without a saved store (no world, or the explorer switched the seed) the cache is
+     * bounded; with one, every plan is in the store anyway, so emptying the cache only costs a map lookup.
+     */
+    private static IcebergPlan remember(long key, IcebergPlan p) {
+        if (PLANS.size() > 4096) PLANS.clear();
+        IcebergPlan old = PLANS.putIfAbsent(key, p);
+        return old != null ? old : p;
+    }
+
+    /** Forgets the plans held in memory (a world was opened: its saved plans take over). */
+    public static void clearMemory() {
+        PLANS.clear();
+    }
+
+    /** Region (ri, rj)'s plan built from the model's terrain, or null if building it failed. */
     private static IcebergPlan buildPlan(long seed, int ri, int rj, int scale) {
         try {
             // Skip warm seas without computing the native terrain: the coarse map (one coarse pixel per region) around
@@ -137,7 +165,7 @@ public final class Icebergs {
             });
         } catch (Exception e) {
             LOG.warn("Orogeny: iceberg plan for region ({}, {}) unavailable: {}", ri, rj, e.toString());
-            return IcebergPlan.EMPTY;
+            return null;
         }
     }
 

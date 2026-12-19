@@ -54,12 +54,15 @@ public final class IcebergPlan {
     public static final class Berg {
         public final float cx, cz, r, freeboard, keel, angle;
         public final int shape;
+        /** Seed of the outline and spires (kept so a saved plan rebuilds the same berg). */
+        final long seed;
         final float p1, p2, p3, cosA, sinA;
         final float[] spireU, spireV, spireH;
 
         Berg(float cx, float cz, float r, int shape, float freeboard, float keel, float angle, long seed) {
             this.cx = cx; this.cz = cz; this.r = r; this.shape = shape; this.freeboard = freeboard; this.keel = keel;
             this.angle = angle;
+            this.seed = seed;
             cosA = (float) Math.cos(angle);
             sinA = (float) Math.sin(angle);
             p1 = (float) (2 * Math.PI * unit(mix(seed + 1)));
@@ -189,6 +192,47 @@ public final class IcebergPlan {
     }
 
     public static final IcebergPlan EMPTY = new IcebergPlan(List.of(), List.of());
+
+    // ---- Saving (Dec 18, Calvin's ice island cut in half at X 38540 Z 33956). A plan is built from the model's terrain,
+    // and a rebuild (after the plan cache was emptied, or in a later session) is not guaranteed to come out the same:
+    // one pixel of sea floor or skerry crossing a threshold adds or removes a whole field. Chunks made from the two
+    // versions then cut bergs along a straight line. world.IcebergPlanStore saves each region's plan the first time it
+    // is built and reuses that copy for the life of the world.
+
+    /** Writes this plan (bergs and fields) to {@code out}; {@link #read} restores it exactly. */
+    public void write(java.io.DataOutput out) throws java.io.IOException {
+        out.writeShort(bergs.size());
+        for (Berg b : bergs) {
+            out.writeFloat(b.cx); out.writeFloat(b.cz); out.writeFloat(b.r);
+            out.writeFloat(b.freeboard); out.writeFloat(b.keel); out.writeFloat(b.angle);
+            out.writeByte(b.shape);
+            out.writeLong(b.seed);
+        }
+        out.writeShort(fields.size());
+        for (Field f : fields) {
+            out.writeFloat(f.x()); out.writeFloat(f.z());
+            out.writeBoolean(f.iceIsland());
+        }
+    }
+
+    /** Reads a plan written by {@link #write}. */
+    public static IcebergPlan read(java.io.DataInput in) throws java.io.IOException {
+        int nb = in.readUnsignedShort();
+        List<Berg> bergs = new ArrayList<>(nb);
+        for (int k = 0; k < nb; k++) {
+            float cx = in.readFloat(), cz = in.readFloat(), r = in.readFloat();
+            float freeboard = in.readFloat(), keel = in.readFloat(), angle = in.readFloat();
+            int shape = in.readByte();
+            long seed = in.readLong();
+            if (shape < 0 || shape >= SHAPES.length) throw new java.io.IOException("bad berg shape " + shape);
+            bergs.add(new Berg(cx, cz, r, shape, freeboard, keel, angle, seed));
+        }
+        int nf = in.readUnsignedShort();
+        List<Field> fields = new ArrayList<>(nf);
+        for (int k = 0; k < nf; k++) fields.add(new Field(in.readFloat(), in.readFloat(), in.readBoolean()));
+        return bergs.isEmpty() && fields.isEmpty() ? EMPTY
+                : new IcebergPlan(Collections.unmodifiableList(bergs), Collections.unmodifiableList(fields));
+    }
 
     /** Metres per block below the sea, on the shelf (as {@code HeightConverter}: the shelf is 12-26 blocks for 200 m). */
     public static float underwaterMetresPerBlock(int scale) {
