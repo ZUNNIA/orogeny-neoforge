@@ -582,6 +582,7 @@ public final class LocalTerrainProvider {
             p.lakeMinArea = TerrainDiffusionConfig.lakeMinArea();
             p.lakeMinDepth = TerrainDiffusionConfig.lakeMinDepth();
             p.lakeMaxArea = Math.max(p.lakeMinArea + 1, TerrainDiffusionConfig.lakeMaxArea());
+            p.realisticLakes = TerrainDiffusionConfig.realisticLakes();
             int margin = Math.max(TerrainDiffusionConfig.riverMargin(), p.flowSteps + 16);
             riverService = new RiverService(TerrainDiffusionConfig.riverRegionSize(), margin, p);
         }

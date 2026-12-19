@@ -135,6 +135,8 @@ public final class TerrainDiffusionConfig {
     public static float lakeMinDepth() { return readFloat("rivers.lake_min_depth", 2f); }
     /** Largest lake (native pixels, 30 m square each; 25000 is about 22 km²). Bigger closed basins aren't filled. */
     public static int lakeMaxArea() { return readInt("rivers.lake_max_area", 25000); }
+    /** Lakes follow the landscape: common on ground glaciated in the ice ages, rare in river-cut country (Dec 18). */
+    public static boolean realisticLakes() { return readBoolean("rivers.realistic_lakes", true); }
 
     /** Tectonic sea-floor features and oceanic islands (ridges, trenches, island arcs, hotspot chains, atolls). */
     public static boolean oceanFeatures() { return readBoolean("oceans.features", true); }

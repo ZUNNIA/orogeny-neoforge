@@ -62,6 +62,11 @@ public final class RiverMap {
          * the imaginary flat water surface: along and up the real slopes, carved deep into the hillsides.
          */
         public float basinMinDepth = 15f, basinMinElev = 700f;
+        /**
+         * Whether lakes follow the landscape (Dec 18, {@link #breachBasins}): kept where ice-age glaciers would have
+         * scoured the ground, mostly drained through a cut outlet elsewhere, above all valley-shaped ones.
+         */
+        public boolean realisticLakes = true;
     }
 
     /** Per-cell results for the whole window. */
@@ -282,6 +287,10 @@ public final class RiverMap {
                 if (!sinks[pit]) { sinks[pit] = true; spill[pit] = net.filled[pit]; added = true; }
             }
             if (!added) break;
+            net = DrainageNetwork.compute(routing, runoff, H, W, 0f, true, sinks, i0, j0, guide);
+        }
+        // --- outlets cut through the rims of basins that wouldn't hold a lake in such a landscape (Dec 18)
+        if (p.realisticLakes && breachBasins(net, routing, elev, climate, H, W, i0, j0, p, seen, stack, members)) {
             net = DrainageNetwork.compute(routing, runoff, H, W, 0f, true, sinks, i0, j0, guide);
         }
         float[] q = net.limitedDischarge(runoff, p.flowSteps);
@@ -728,6 +737,108 @@ public final class RiverMap {
             if (c < W - 1) { int j = i + 1; if (!seen[j] && net.inDepression[j] && elev[j] > 0f) { seen[j] = true; stack[sp++] = j; } }
         }
         return count;
+    }
+
+    // ---- Which basins hold lakes (Dec 18) ----
+
+    /** Mean temperature (deg C) below which the ground counts as glaciated in the ice ages (fully below the first). */
+    static final float GLACIAL_T_FULL = 5f, GLACIAL_T_NONE = 11f;
+    /** Mean elevation (m) above which mountains count as glaciated (fully above the second): cirques and tarns. */
+    static final float GLACIAL_ELEV_NONE = 1300f, GLACIAL_ELEV_FULL = 2300f;
+    /** Chance a basin keeps its lake: glaciated ground; unglaciated round basins; unglaciated valley-shaped ones. */
+    static final float KEEP_GLACIAL = 0.9f, KEEP_ROUND = 0.3f, KEEP_VALLEY = 0.06f;
+    /** Deepest outlet a river cuts through a basin's rim (m); deeper basins keep a lake, lowered by this much. */
+    static final float BREACH_MAX_M = 40f;
+    /** Extra depth (m) a river cuts through the rim of a valley-shaped basin: a dammed valley is drained down to its floor. */
+    static final float BREACH_VALLEY_EXTRA_M = 110f;
+
+    /**
+     * Decides which would-be lakes stay and drains the rest (Dec 18; Calvin's explorer view: about 5% of hilly,
+     * river-cut land under lakes, many of them flooded valleys with branching arms). On Earth, lakes crowd the ground
+     * that ice-age glaciers scoured (cold climates and high mountains: a lake district) and are rare in river-cut country,
+     * where rivers wear through whatever would pond them; the AI terrain has closed hollows everywhere, which every one
+     * filled. Now each basin that would hold a lake is kept with a chance from
+     * <ul>
+     *   <li>how glaciated its ground would have been: by its mean temperature ({@link #GLACIAL_T_FULL}-
+     *   {@link #GLACIAL_T_NONE}) or mean elevation ({@link #GLACIAL_ELEV_NONE}-{@link #GLACIAL_ELEV_FULL});</li>
+     *   <li>its shape: a long or branching basin (a valley the terrain happened to dam) is far less likely to hold a lake
+     *   than a round one;</li>
+     *   <li>its depth: deep basins (60-160 m) keep their lakes more often, as real deep basins (rifts, craters) do.</li>
+     * </ul>
+     * A basin that loses the draw is drained: its outflow path, from the bottom of the basin over its rim and on until
+     * the ground falls away, is cut down to the basin's floor (at most {@link #BREACH_MAX_M}, plus up to {@link #BREACH_VALLEY_EXTRA_M} for a
+     * valley-shaped basin; a deeper basin keeps a smaller, lower lake). The cut is in the routing only; the carver then cuts the river's channel down to it, an
+     * outlet gorge through the rim. Each basin decides from its own pixels and the position of its lowest one, so every
+     * region that sees it whole agrees.
+     *
+     * @return whether any basin was drained (the network must be computed again)
+     */
+    private static boolean breachBasins(DrainageNetwork net, float[] routing, float[] elev, float[] climate, int H, int W,
+                                        int i0, int j0, Params p, boolean[] seen, int[] stack, int[] members) {
+        int n = H * W;
+        java.util.Arrays.fill(seen, false);
+        boolean any = false;
+        boolean[] inComp = new boolean[n];
+        for (int s = 0; s < n; s++) {
+            if (seen[s] || !net.inDepression[s] || elev[s] <= 0f) continue;
+            int count = collectDepression(net, elev, s, H, W, seen, stack, members);
+            float maxDepth = 0f, meanElev = 0f, meanT = 0f, level = -Float.MAX_VALUE;
+            int pit = members[0];
+            for (int k = 0; k < count; k++) {
+                int i = members[k];
+                maxDepth = Math.max(maxDepth, net.filled[i] - routing[i]);
+                meanElev += elev[i];
+                meanT += climate != null ? climate[i] : 10f;
+                level = Math.max(level, net.filled[i]);
+                if (routing[i] < routing[pit] || (routing[i] == routing[pit] && i < pit)) pit = i;
+            }
+            meanElev /= count;
+            meanT /= count;
+            int minArea = meanElev > 1200f ? Math.max(30, p.lakeMinArea / 4) : p.lakeMinArea;
+            if (count < minArea || count > p.lakeMaxArea || maxDepth < p.lakeMinDepth) continue;   // not a lake anyway
+            // Shape: compactness 4 pi A / P^2 (1 for a disc, ~0.1 for a branching valley).
+            for (int k = 0; k < count; k++) inComp[members[k]] = true;
+            int perim = 0;
+            for (int k = 0; k < count; k++) {
+                int i = members[k], r = i / W, c = i % W;
+                if (r == 0 || !inComp[i - W]) perim++;
+                if (r == H - 1 || !inComp[i + W]) perim++;
+                if (c == 0 || !inComp[i - 1]) perim++;
+                if (c == W - 1 || !inComp[i + 1]) perim++;
+            }
+            for (int k = 0; k < count; k++) inComp[members[k]] = false;
+            float compact = (float) (4 * Math.PI * count / Math.max(1.0, (double) perim * perim));
+            float valley = 1f - smooth(0.12f, 0.4f, compact);
+            float glacial = Math.max(1f - smooth(GLACIAL_T_FULL, GLACIAL_T_NONE, meanT),
+                    smooth(GLACIAL_ELEV_NONE, GLACIAL_ELEV_FULL, meanElev));
+            float keep = glacial * KEEP_GLACIAL + (1f - glacial) * (KEEP_ROUND * (1f - valley) + KEEP_VALLEY * valley);
+            // Deep round basins (rifts, craters, kettles) keep their lakes more often; a deep valley the terrain happened
+            // to dam does not count (Dec 18: those were the big lakes left in warm hills).
+            keep += (1f - keep) * 0.6f * smooth(60f, 160f, maxDepth) * (1f - valley);
+            int gi = i0 + pit / W, gj = j0 + pit % W;
+            long h = (long) gi * 0x9E3779B97F4A7C15L ^ (long) gj * 0xC2B2AE3D27D4EB4FL ^ 0x1A4EL;
+            h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
+            h ^= h >>> 29;
+            if ((h >>> 11) * 0x1.0p-53 < keep) continue;
+            // Drain it: cut the outflow path from the pit down to the new level, falling gently on.
+            float cut = Math.min(maxDepth + 0.5f, BREACH_MAX_M + BREACH_VALLEY_EXTRA_M * valley);
+            float t = level - cut;
+            int i = pit;
+            for (int step = 0; step < 600 && i >= 0; step++) {
+                if (routing[i] > t) routing[i] = t;
+                else if (!net.inDepression[i] && step > 0) break;   // past the rim, the ground already lies below
+                t -= 0.02f;
+                i = net.downstream[i];
+                if (i >= 0 && elev[i] <= 0f) break;   // reached the sea
+            }
+            any = true;
+        }
+        return any;
+    }
+
+    private static float smooth(float e0, float e1, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - e0) / (e1 - e0)));
+        return t * t * (3f - 2f * t);
     }
 
     /**
