@@ -223,10 +223,6 @@ for _colour, _leaf in [("yellow", "minecraft:yellow_poplar_leaves"), ("orange", 
 # Summer aspen (Calvin, Dec 18: "their real leaf colours, especially around July"): oak leaves, which take the biome's
 # foliage colour, so the aspen biomes set it to quaking aspen's bright, slightly yellow summer green.
 FEATURES["aspen_summer"] = aspen("minecraft:oak_leaves")
-# The darker clones (birch leaves, a fixed colour that no biome tints) with a very slight yellow cast (Calvin, Dec 18):
-# one leaf block in nine is yellow poplar.
-FEATURES["aspen_green"]["foliage_provider"] = {"type": "minecraft:weighted", "entries": [
-    {"data": "minecraft:birch_leaves", "weight": 8}, {"data": "minecraft:yellow_poplar_leaves", "weight": 1}]}
 
 
 def mix(default, shares):
@@ -274,7 +270,7 @@ SELECTORS = {
     "trees_redwoods": ("orogeny:redwood_checked", [("minecraft:mega_spruce_checked", 0.2), ("minecraft:spruce_checked", 0.15),
                                                 ("minecraft:fallen_spruce_tree", 0.01)]),
     # Aspens in July (Calvin, Dec 18; they were autumn yellow, orange and red): bright yellow-green in the biome's
-    # foliage colour, with whole clones a shade darker (birch leaves with a little yellow), as neighbouring clones differ.
+    # foliage colour, with whole clones a shade darker and bluer (birch leaves), as neighbouring aspen clones differ.
     "trees_aspen": mix("orogeny:aspen_summer_checked", [("orogeny:aspen_green_checked", 0.3)]),
     "trees_mediterranean": ("minecraft:oak_checked", [("orogeny:oak_bush_checked", 0.45), ("minecraft:fancy_oak_checked", 0.08)]),
     # Red dark oak 42%, pine 40%, orange 10%, spruce 8%; each 15% giant.

@@ -39,17 +39,12 @@
     "side_hole_chance": 0.15
   },
   "foliage_provider": {
-    "type": "minecraft:weighted",
-    "entries": [
-      {
-        "data": "minecraft:birch_leaves",
-        "weight": 8
-      },
-      {
-        "data": "minecraft:yellow_poplar_leaves",
-        "weight": 1
-      }
-    ]
+    "id": "minecraft:birch_leaves",
+    "properties": {
+      "distance": "7",
+      "persistent": "false",
+      "waterlogged": "false"
+    }
   },
   "ignore_vines": true,
   "minimum_size": {
