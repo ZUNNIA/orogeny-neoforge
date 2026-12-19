@@ -105,7 +105,7 @@ public final class Landforms {
         double reach() {
             double r = radius * 1.25;
             for (Lobe l : lobes) {
-                double d = Math.hypot(l.oz - cz, l.ox - cx) + l.start + l.len + l.w0 + l.grow * l.len;
+                double d = Math.hypot(l.oz - cz, l.ox - cx) + l.start + l.len + 1.9 * (l.w0 + l.grow * l.len);
                 r = Math.max(r, d);
             }
             return r + 4;
@@ -120,6 +120,9 @@ public final class Landforms {
     private final FastNoiseLite warp = fbm(9102, 1f / 40f, 2);
     private final FastNoiseLite outline = fbm(9103, 1.3f, 2);
     private final FastNoiseLite flowRough = fbm(9104, 1f / 2.5f, 2);
+    /** Lobes along a flow's margins (toes a few pixels across) and its pinch and swell along its length. */
+    private final FastNoiseLite flowLobes = fbm(9105, 1f / 9f, 2);
+    private final FastNoiseLite flowWidth = fbm(9106, 1f, 2);
 
     public Landforms(long seed, Source source) {
         this.seed = seed;
@@ -295,33 +298,56 @@ public final class Landforms {
         for (Lobe l : v.lobes) lobe(l, x, z, out, true);
     }
 
-    /** A lava flow over pixel (x, z): rough, slightly raised rock, live lava along an active flow's middle. */
+    /** Depth (m) of a live flow's channel below its levees, and the levees' extra height over the flow (m). */
+    static final double CHANNEL_DEPTH_M = 14, LEVEE_M = 4;
+
+    /**
+     * A lava flow over pixel (x, z): rough, slightly raised rock, live lava along an active flow's middle.
+     *
+     * <p>Dec 18 (Calvin: flows interrupted, lava standing out from the slopes, lava fields looking odd). A flow was a
+     * near-straight band widening evenly, raised over the ground, with its live lava on the crown of that raised band,
+     * so the lava stood proud of the slope and, wherever one bank was low, couldn't be placed at all (gaps). Now: the
+     * flow meanders (its heading wanders up to ~20 degrees, twice as far as before), pinches and swells along its
+     * length, and has lobed toes along its margins; and an active flow's live part runs in a channel sunk
+     * {@link #CHANNEL_DEPTH_M} m below low levees, so the lava lies below its banks the whole way down.
+     */
     private void lobe(Lobe l, double x, double z, float[] out, boolean keepCrater) {
         double dz = z - l.oz, dx = x - l.ox;
         double r = Math.hypot(dz, dx);
-        if (r < l.start || r > l.start + l.len + l.w0 + l.grow * l.len) return;
+        double maxHw = (l.w0 + l.grow * l.len) * 1.9;
+        if (r < l.start || r > l.start + l.len + maxHw) return;
         // The flow meanders: its heading wanders with distance.
-        double a = l.angle + 0.18 * warp.GetNoise((float) (r / 4.0), l.seed);
+        double a = l.angle + 0.36 * warp.GetNoise((float) (r / 4.0), l.seed);
         double ca = Math.cos(a), sa = Math.sin(a);
         double along = dx * ca + dz * sa, lat = -dx * sa + dz * ca;
         double s = along - l.start;
         if (s < 0) return;
         double hw = l.w0 + l.grow * Math.min(s, l.len);
+        // Pinch and swell along the flow.
+        hw *= 1 + 0.3 * flowWidth.GetNoise((float) (s / 22.0), l.seed * 0.37f);
         // A rounded snout at the far end.
         if (s > l.len) {
             double over = s - l.len;
             if (over > hw) return;
             hw = Math.sqrt(hw * hw - over * over);
         }
-        hw *= 1 + 0.25 * flowRough.GetNoise((float) (x * 0.7), (float) (z * 0.7));
+        // Lobed margins (toes) and fine roughness.
+        hw *= 1 + 0.32 * flowLobes.GetNoise((float) x, (float) z) + 0.18 * flowRough.GetNoise((float) (x * 0.7), (float) (z * 0.7));
         double edge = 1 - Math.abs(lat) / Math.max(1, hw);
         if (edge <= 0) return;
         double e = out[0];
         if (e <= 0) return;   // flows stop at the sea
         int tag = (int) out[1];
         if (keepCrater && (tag == TAG_CRATER || tag == TAG_LAVA_LAKE || tag == TAG_HOT_CRATER)) return;
+        boolean liveStretch = l.live && s < 0.7 * l.len;
         e += l.thick * smooth(0, 0.3, edge) + 1.5 * flowRough.GetNoise((float) x, (float) z);
-        boolean channel = l.live && edge > 0.8 && s < 0.7 * l.len;
+        if (liveStretch) {
+            // Levees either side of the channel, the channel sunk below them (fading in at the channel's head and out
+            // toward the end of the live stretch, so it neither starts nor ends in a wall).
+            double fade = smooth(0, 6, s) * (1 - smooth(0.6 * l.len, 0.7 * l.len, s));
+            e += fade * (LEVEE_M * smooth(0.45, 0.65, edge) - (LEVEE_M + CHANNEL_DEPTH_M) * smooth(0.68, 0.8, edge));
+        }
+        boolean channel = liveStretch && edge > 0.8;
         out[0] = (float) e;
         out[1] = channel ? TAG_LAVA_CHANNEL : (tag == TAG_LAVA_CHANNEL ? TAG_LAVA_CHANNEL : TAG_LAVA);
     }

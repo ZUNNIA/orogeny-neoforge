@@ -1513,7 +1513,10 @@ public final class OceanFeatures {
                 String stage = volcanoStage(ch.peak[k], warm, k, ch.hk[k], ch.lift[k]);
                 if (!stage.equals("volcanic_island") || ch.peak[k] < 150) continue;
                 double landR = islandLandU(stage, ch.hk[k]) * ch.radius[k];
-                double reach = 1.5 * landR;
+                // The volcano's lava flows (Landforms#islandLobes) reach up to ~1.65 land radii plus the crater and the
+                // flow's width; 1.5 cut flows off along the edges of tiles that missed the vent (Dec 18).
+                double cr0 = (0.5 + 0.8 * unit(mix(ch.hk[k] + 120))) * KM;
+                double reach = 1.9 * landR + 1.1 * cr0 + 40;
                 if (ch.cz[k] + reach < i0 || ch.cz[k] - reach > i1 || ch.cx[k] + reach < j0 || ch.cx[k] - reach > j1) continue;
                 long h = ch.hk[k];
                 double cr = (0.5 + 0.8 * unit(mix(h + 120))) * KM, cd = Math.min(0.2 * ch.peak[k], 70 + 110 * unit(mix(h + 121)));
@@ -1523,7 +1526,7 @@ public final class OceanFeatures {
         java.util.List<double[]> arcs = new java.util.ArrayList<>();
         subductionLandmarks(i0 - 40 * KM, j0 - 40 * KM, i1 + 40 * KM, j1 + 40 * KM, coarse, null, arcs);
         for (double[] v : arcs) {
-            double reach = 1.5 * v[2];
+            double reach = 1.9 * v[2] + 1.1 * v[5] + 40;   // as for hotspot islands above
             if (v[0] + reach < i0 || v[0] - reach > i1 || v[1] + reach < j0 || v[1] - reach > j1) continue;
             out.add(v);
         }
