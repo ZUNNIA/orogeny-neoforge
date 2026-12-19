@@ -24,8 +24,8 @@ import java.util.List;
 public final class AridLandforms {
 
     private static final FastNoiseLite MESA_ZONE = noise(7401, 1f / 130000f, 3);
-    private static final FastNoiseLite MESA_STEP = noise(7402, 1f / 1800f, 1);
-    private static final FastNoiseLite MESA_PHASE = noise(7403, 1f / 2500f, 1);
+    /** The strata's gentle regional dip (Dec 19): a slow rise and fall of every layer together, see {@link #MESA_DIP_M}. */
+    private static final FastNoiseLite MESA_DIP = noise(7403, 1f / 30000f, 1);
     private static final FastNoiseLite CANYON_ZONE = noise(7404, 1f / 8000f, 2);
     private static final FastNoiseLite CANYON_WALL = noise(7405, 1f / 90f, 2);
     private static final FastNoiseLite ERG_ZONE = noise(7406, 1f / 7000f, 2);
@@ -128,17 +128,52 @@ public final class AridLandforms {
             // Rivers keep their own valleys through the mesas (a terrace edge along a channel left the river in a slot).
             if (riverDist != null) w *= awayFromChannel(riverDist[k], 0.8f, 3f);
             if (w <= 0f) continue;
-            float step = 120f + 50f * MESA_STEP.GetNoise(wx, wz);           // ~85-155 m layers: a few tall cliffs
-            float off = 200f * MESA_PHASE.GetNoise(wx, wz);
-            float q = (e - off) / step;
-            float fl = (float) Math.floor(q), f = q - fl;
-            // The lower 95% of each layer is a nearly flat bench, the top 5% a cliff (the cap rock's edge). The cliff
-            // takes only that share of the old slope's width, so even on gentle hills it is near vertical; with 14% it
-            // was a 30-40 degree bank, and the hills read as rippled ledges rather than mesas.
-            float g = f < 0.95f ? 0.05f * f / 0.95f : 0.05f + 0.95f * smoothstep(0.95f, 1f, f);
-            float terraced = off + step * (fl + g);
+            // Level strata (Dec 19): the layers' boundaries are fixed heights, the same everywhere but for a slow
+            // regional dip, so every bench is level. The layer thickness and offset used to vary with position over
+            // 2 km; since a bench's height is its layer number times the thickness (6-10 layers up), the benches tilted
+            // by up to ~1 m per m and the terraces became a sawtooth of steep ramps and backward steps (Calvin, Dec 19).
+            float dip = MESA_DIP_M * MESA_DIP.GetNoise(wx, wz);
+            float terraced = dip + terrace(e - dip);
             elev[k] = e + (terraced - e) * w;
         }
+    }
+
+    /** Mesa strata: thickness range (m) of each layer, and how far the regional dip lifts or lowers them all (m). */
+    static final float MESA_LAYER_MIN_M = 85f, MESA_LAYER_ADD_M = 70f, MESA_DIP_M = 60f;
+    /** Lowest stratum boundary (m) and the boundaries from there up, thicknesses hashed per layer. */
+    private static final float MESA_BASE_M = -1000f;
+    private static final float[] MESA_BOUNDS = mesaBounds();
+
+    private static float[] mesaBounds() {
+        java.util.ArrayList<Float> b = new java.util.ArrayList<>();
+        float y = MESA_BASE_M;
+        for (int n = 0; y < 12000f; n++) {
+            b.add(y);
+            y += MESA_LAYER_MIN_M + MESA_LAYER_ADD_M * unit(hash(n, 0, 0x3E5AL), 1);
+        }
+        b.add(y);
+        float[] out = new float[b.size()];
+        for (int i = 0; i < out.length; i++) out[i] = b.get(i);
+        return out;
+    }
+
+    /**
+     * Height {@code e} (m) remapped onto the strata: the lower 95% of each layer is a nearly flat bench, the top 5% a
+     * cliff (the cap rock's edge). The cliff takes only that share of the old slope's width, so even on gentle hills it
+     * is near vertical; with 14% it was a 30-40 degree bank, and the hills read as rippled ledges rather than mesas.
+     * Monotone in {@code e}.
+     */
+    static float terrace(float e) {
+        float[] b = MESA_BOUNDS;
+        if (e <= b[0] || e >= b[b.length - 1]) return e;
+        int lo = 0, hi = b.length - 1;   // b[lo] <= e < b[hi]
+        while (hi - lo > 1) {
+            int mid = (lo + hi) >>> 1;
+            if (b[mid] <= e) lo = mid; else hi = mid;
+        }
+        float base = b[lo], step = b[hi] - b[lo], f = (e - base) / step;
+        float g = f < 0.95f ? 0.05f * f / 0.95f : 0.05f + 0.95f * smoothstep(0.95f, 1f, f);
+        return base + step * g;
     }
 
     /** Open, dry ground the red desert can take over: not forests, shores, river woods, oases or other landforms. */
@@ -599,16 +634,20 @@ public final class AridLandforms {
     }
 
     /**
-     * Hoodoos: one candidate spire per 4-block cell (scale 6; 20 m), in hoodoo zones on arid slopes; each column within
+     * Hoodoos: one candidate spire per 4-block cell (sized in blocks as at scale 6, see the method), in hoodoo zones on arid slopes; each column within
      * a spire's radius is raised by the spire's height times a flat-topped profile (columns judged on their own, so
      * the spire stands on whatever ground the tile has). Only on canyon, mesa, badlands and painted mountain columns.
      */
     public static void hoodoos(float[] elev, short[] biomes, float[] riverDist, Field field, int i1, int j1, int H, int W,
                                int scale) {
         float metresPerBlock = WorldPipelineModelConfig.nativeResolution() / scale;
-        float cellM = 20f;
+        // Sized in blocks, like the dunes (Dec 19): in metres, at scale 3 a spire was a 1-block pin a few blocks tall,
+        // and a field of them read as a bed of nails (Calvin). Every scale gets scale 6's spires (1-2 blocks wide, 3-14
+        // tall, one candidate per 4 blocks), stretched at most 3 times.
+        float size = Math.min(metresPerBlock / DUNE_BLOCK_M, DUNE_MAX_FACTOR);
+        float cellM = 20f * size;
         int cell = Math.max(1, Math.round(cellM / metresPerBlock));
-        float maxR = 9f / metresPerBlock + 1f;
+        float maxR = 9f * size / metresPerBlock + 1f;
         int m = (int) Math.ceil(maxR);
         for (int gi = Math.floorDiv(i1 - m, cell); gi <= Math.floorDiv(i1 + H + m, cell); gi++) {
             for (int gj = Math.floorDiv(j1 - m, cell); gj <= Math.floorDiv(j1 + W + m, cell); gj++) {
@@ -623,8 +662,8 @@ public final class AridLandforms {
                 float sz = (field.ground(cz + g, cx) - field.ground(cz - g, cx)) / (2f * g * metresPerBlock);
                 float slope = (float) Math.sqrt(sx * sx + sz * sz);
                 if (slope < 0.12f || slope > 1.6f) continue;
-                float radius = (4f + 5f * unit(h, 4)) / metresPerBlock + 0.35f;
-                float height = 15f + 55f * unit(h, 5) * unit(h, 6);
+                float radius = (4f + 5f * unit(h, 4)) * size / metresPerBlock + 0.35f;
+                float height = (15f + 55f * unit(h, 5) * unit(h, 6)) * size;
                 for (int r = Math.max(0, (int) Math.floor(cz - radius) - i1); r <= Math.min(H - 1, (int) Math.ceil(cz + radius) - i1); r++) {
                     for (int c = Math.max(0, (int) Math.floor(cx - radius) - j1); c <= Math.min(W - 1, (int) Math.ceil(cx + radius) - j1); c++) {
                         float dx = j1 + c + 0.5f - cx, dz = i1 + r + 0.5f - cz;

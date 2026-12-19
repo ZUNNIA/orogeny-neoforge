@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Mesas
+- Badlands mesas are terraced into level benches and cliffs again. The layer heights varied from place to place, so the benches tilted steeply and the terraces became a sawtooth of 45-degree ramps and steps facing back uphill, in nested rings round every hill and hollow. The strata now sit at the same heights everywhere (85-155 m thick, with only a slow, gentle regional dip), so each bench is flat and each layer ends in a cliff.
+- Hoodoos are sized in blocks, like the dunes: at world scale 3 they were 1-block pins a few blocks tall, packed like a bed of nails. Every scale now gets spires 1-2 blocks wide and up to ~14 blocks tall.
+
 ## 1.1.2 (Minecraft 26.4)
 
 ### Icebergs
