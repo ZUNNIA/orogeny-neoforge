@@ -3,9 +3,9 @@
 ## Unreleased
 
 ### New tropical biomes
-- **Sunken forest**: in hot, wet country, some rivers in deep valleys run through a gorge with sheer rock walls (grey stone streaked with moss) and a broad, flat floor under a tall, crowded jungle of giant jungle trees, bushes, vines and melons.
-- **Pillar forest**: a crowd of tall, slender rock pillars (pale grey, streaked white), 25-65 blocks tall, in clumps with open valleys between, trees growing on their flat tops; jungle trees, blossoming cherries and bamboo on the valley floors, and rivers winding between the pillars.
-- Both are about as rare as the jacaranda grove: each takes about a fifth to a quarter of hot, wet land (the sunken forest only where the valleys are deep enough).
+- **Sunken forest**: in hot, wet country, long winding chasms sunk into the ground, like roofless caves: sheer walls (grey stone streaked with moss) drop 30-60 blocks from the ground around them to a flat floor under a tall, crowded jungle of giant jungle trees, bushes, vines and melons. No river runs through them: they only form away from streams, rivers and lakes, so they stay dry.
+- **Pillar forest**: a crowd of tall rock pillars (pale grey, streaked white), 12-32 blocks across and 25-65 blocks tall, in clumps with open valleys between, trees growing on their flat tops; jungle trees, blossoming cherries and bamboo on the valley floors, and rivers winding between the pillars.
+- Both are about as rare as the jacaranda grove: their zones cover about a fifth to a quarter of hot, wet land.
 
 ### Lakes
 - A lake no longer splits into two water levels with standing walls of water between them. Rivers and lakes are worked out in overlapping regions; where one region's view cut off a big basin, it saw only a small lake in a pit inside it, 70 m (7 blocks) lower, and that view was used for the pit. Now the fullest whole view of a lake is used, so the whole lake shares one level.

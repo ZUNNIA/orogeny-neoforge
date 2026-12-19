@@ -1364,10 +1364,10 @@ public final class LocalTerrainProvider {
             if (TerrainDiffusionConfig.showpieces()) AridLandforms.yellowstoneBiomes(biomes, field, i1, j1, H, W, scale);
             // Landslips under the escarpments of Skye (and, rarely, the Highlands), Dec 9.
             if (full && TerrainDiffusionConfig.showpieces()) Landslips.apply(elev, biomes, riverDist, field, i1, j1, H, W, scale);
-            // Tropical landform biomes (Dec 19): sunken forests in deep river valleys, then the pillar forests.
-            if (tropic && TerrainDiffusionConfig.showpieces() && TerrainDiffusionConfig.riversEnabled()) {
-                AridLandforms.sunkenForest(elev, biomes, canyonSegments(i1, j1, H, W, scale, AridLandforms.MODE_SUNKEN),
-                        i1, j1, H, W, scale, field);
+            // Tropical landform biomes (Dec 19): sunken forests (dry chasms away from water), then the pillar forests.
+            if (full && tropic && TerrainDiffusionConfig.showpieces() && TerrainDiffusionConfig.riversEnabled()
+                    && SunkenForest.mayApply(i1, j1, H, W, mpb)) {
+                SunkenForest.apply(elev, biomes, (bi, bj) -> worldProbe(bi, bj, scale), this::riverNear, i1, j1, H, W, scale);
             }
             if (full && tropic && TerrainDiffusionConfig.showpieces() && PillarForest.mayApply(i1, j1, H, W, mpb)) {
                 PillarForest.apply(elev, biomes, field, TerrainDiffusionConfig.riversEnabled() ? this::riverNear : null,
@@ -1411,13 +1411,12 @@ public final class LocalTerrainProvider {
         return canyonSegments(i1, j1, H, W, scale, yosemite ? AridLandforms.MODE_YOSEMITE : AridLandforms.MODE_CANYON);
     }
 
-    /** As above for {@code mode} (AridLandforms.MODE_*): sunken forests take rivers and main rivers, by their own weight. */
+    /** As above for {@code mode} (AridLandforms.MODE_*). */
     private List<AridLandforms.Segment> canyonSegments(int i1, int j1, int H, int W, int scale, int mode) {
-        boolean yosemite = mode == AridLandforms.MODE_YOSEMITE, sunken = mode == AridLandforms.MODE_SUNKEN;
+        boolean yosemite = mode == AridLandforms.MODE_YOSEMITE;
         int R = AridLandforms.CANYON_REACH_PX + 1;
         int pi0 = Math.floorDiv(i1, scale) - R, pj0 = Math.floorDiv(j1, scale) - R;
         int pi1 = Math.floorDiv(i1 + H - 1, scale) + R, pj1 = Math.floorDiv(j1 + W - 1, scale) + R;
-        if (sunken && !AridLandforms.sunkenZoneNear(pi0, pj0, pi1, pj1)) return List.of();
         RiverService svc = rivers();
         RiverService.Source source = (a, b, c, d) -> pipeline.get(a, b, c, d, true);
         List<AridLandforms.Segment> out = new ArrayList<>();
@@ -1428,15 +1427,13 @@ public final class LocalTerrainProvider {
                 int k = reg.index(i, j);
                 if (k < 0 || reg.temp == null || reg.precip == null) continue;
                 byte cls = reg.cls[k];
-                if (cls < (yosemite || sunken ? RiverMap.RIVER : RiverMap.STREAM) || cls > RiverMap.MAIN) continue;
+                if (cls < (yosemite ? RiverMap.RIVER : RiverMap.STREAM) || cls > RiverMap.MAIN) continue;
                 int d = reg.downstream[k];
                 if (d < 0) continue;
                 int di = reg.i0 + d / reg.width, dj = reg.j0 + d % reg.width;
                 float wA = yosemite ? AridLandforms.yosemiteWeight(i, j, reg.temp[k], reg.precip[k])
-                        : sunken ? AridLandforms.sunkenWeight(i, j, reg.temp[k], reg.precip[k])
                         : AridLandforms.canyonWeight(i, j, reg.temp[k], reg.precip[k]);
                 float wB = yosemite ? AridLandforms.yosemiteWeight(di, dj, reg.temp[d], reg.precip[d])
-                        : sunken ? AridLandforms.sunkenWeight(di, dj, reg.temp[d], reg.precip[d])
                         : AridLandforms.canyonWeight(di, dj, reg.temp[d], reg.precip[d]);
                 if (wA <= 0f && wB <= 0f) continue;
                 float sA = reg.size != null ? reg.size[k] : cls;
@@ -1673,6 +1670,18 @@ public final class LocalTerrainProvider {
     }
 
     /** Whether a river, stream or lake runs within {@code px} native pixels of native point (i, j). */
+    /**
+     * {ground (m), temperature, precipitation} of the native pixel under block (bi, bj), from the hydrology regions:
+     * world data, the same for every tile, wherever it is asked (see {@link SunkenForest.Probe}); null if unknown.
+     */
+    private float[] worldProbe(float bi, float bj, int scale) {
+        int pi = (int) Math.floor(bi / scale), pj = (int) Math.floor(bj / scale);
+        RiverService.Region reg = rivers().regionOfPixel(pi, pj, (a, b, c, d) -> pipeline.get(a, b, c, d, true));
+        int k = reg.index(pi, pj);
+        if (k < 0 || reg.elev == null || reg.temp == null || reg.precip == null) return null;
+        return new float[]{reg.elev[k], reg.temp[k], reg.precip[k]};
+    }
+
     private boolean riverNear(float i, float j, float px) {
         RiverService svc = rivers();
         RiverService.Source source = (a, b, c, d) -> pipeline.get(a, b, c, d, true);

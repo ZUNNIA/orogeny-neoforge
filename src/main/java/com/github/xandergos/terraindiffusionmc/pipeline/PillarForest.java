@@ -4,7 +4,7 @@ package com.github.xandergos.terraindiffusionmc.pipeline;
  * Pillar forest (Dec 19, after Zhangjiajie's sandstone pillars; Calvin's reference: a forest of sheer grey pillars with
  * trees on their tops, a river winding between them, bamboo and blossom on the valley floor). In pillar zones of hot,
  * wet country the forest biome becomes the pillar forest, and in the zone's core a crowd of tall, slender pillars rises
- * from the ground: one candidate per cell of the world grid, each 7-23 blocks across (mostly slender) and 25-65 blocks tall, in clumps with open valleys between (sized in
+ * from the ground: one candidate per cell of the world grid, each 12-32 blocks across (mostly the narrower) and 25-65 blocks tall, in clumps with open valleys between (sized in
  * blocks, as at scale 6, like the dunes and hoodoos), with a ragged outline, sheer sides and a flat, slightly domed top
  * that the biome's trees grow on. Rivers keep their valleys between the pillars. Only raises, and every test is made at
  * the pillar's centre on world data (or per column from its own position and climate), so tiles agree.
@@ -24,7 +24,7 @@ public final class PillarForest {
     /** Zone noise level (higher = rarer) for the biome, and how far into the zone the pillars start. */
     static final float ZONE_LEVEL = 0.35f, CORE = 0.07f;
     /** Pillar sizes at scale 6 (5 m blocks), in metres: cell, radius range, height range; scaled by blocks below. */
-    static final float CELL_M = 110f, R_MIN_M = 18f, R_ADD_M = 40f, H_MIN_M = 125f, H_ADD_M = 200f;
+    static final float CELL_M = 150f, R_MIN_M = 30f, R_ADD_M = 50f, H_MIN_M = 125f, H_ADD_M = 200f;
     /** Chance a cell in the core holds a pillar. */
     static final float CHANCE = 0.85f;
     /** Hot and wet enough: the classifier's tropical line, and this much rain (mm a year), each over a ramp. */
