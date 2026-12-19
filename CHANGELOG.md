@@ -15,6 +15,9 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Canyons no longer form as round patches spreading over flat ground. A canyon now takes only the walls of the valley its river runs in, a little past their tops and the floor between them, so it follows the slopes and stays off open ground. Where a river crosses flat land, no canyon forms there.
 - Yosemite is much larger and follows the land: from each valley deep and steep enough to start one, it spreads up to about 5 km along the rivers and streams around it (thinning out over the last 2 km), covering each valley up its walls, with a ragged, irregular border instead of a smooth round edge.
 
+### Aspens
+- Aspen groves and aspen parkland show aspens in their summer leaf, as in July: bright, slightly yellowish green, with some stands a shade darker, as neighbouring aspen clones differ. They used to be in autumn colours (yellow, orange and red). The yellow aspens among the maple forest's autumn colours are unchanged.
+
 ### Volcanoes
 - Live lava runs in a channel sunk below low levees down the middle of an active flow, so it no longer stands out from the slope on a raised ridge, and it no longer breaks up into dashes where one bank was lower than the other.
 - Island volcanoes' lava flows are no longer cut off in straight lines: tiles far out on a big island missed the volcano and left out their part of its flows.

@@ -220,6 +220,9 @@ def aspen(leaf_block):
 for _colour, _leaf in [("yellow", "minecraft:yellow_poplar_leaves"), ("orange", "minecraft:orange_poplar_leaves"),
                        ("red", "minecraft:red_poplar_leaves"), ("green", "minecraft:birch_leaves")]:
     FEATURES[f"aspen_{_colour}"] = aspen(_leaf)
+# Summer aspen (Calvin, Dec 18: "their real leaf colours, especially around July"): oak leaves, which take the biome's
+# foliage colour, so the aspen biomes set it to quaking aspen's bright, slightly yellow summer green.
+FEATURES["aspen_summer"] = aspen("minecraft:oak_leaves")
 
 
 def mix(default, shares):
@@ -266,9 +269,9 @@ SELECTORS = {
                                                      ("minecraft:fallen_spruce_tree", 0.02), ("minecraft:fallen_oak_tree", 0.01)]),
     "trees_redwoods": ("orogeny:redwood_checked", [("minecraft:mega_spruce_checked", 0.2), ("minecraft:spruce_checked", 0.15),
                                                 ("minecraft:fallen_spruce_tree", 0.01)]),
-    # Aspens in several colours: mostly yellow, some orange, still-green (birch leaves) and a few red.
-    "trees_aspen": mix("orogeny:aspen_yellow_checked", [("orogeny:aspen_orange_checked", 0.22),
-                                                      ("orogeny:aspen_green_checked", 0.2), ("orogeny:aspen_red_checked", 0.1)]),
+    # Aspens in July (Calvin, Dec 18; they were autumn yellow, orange and red): bright yellow-green in the biome's
+    # foliage colour, with whole clones a shade darker and bluer (birch leaves), as neighbouring aspen clones differ.
+    "trees_aspen": mix("orogeny:aspen_summer_checked", [("orogeny:aspen_green_checked", 0.3)]),
     "trees_mediterranean": ("minecraft:oak_checked", [("orogeny:oak_bush_checked", 0.45), ("minecraft:fancy_oak_checked", 0.08)]),
     # Red dark oak 42%, pine 40%, orange 10%, spruce 8%; each 15% giant.
     "trees_forested_highland": mix("orogeny:highland_dark_oak_checked", [
@@ -330,7 +333,7 @@ PLACED = {
     "redwood_checked": {"feature": "orogeny:redwood", "placement": [survive("minecraft:spruce_sapling")]},
     "larch_checked": {"feature": "orogeny:larch", "placement": [survive("minecraft:spruce_sapling")]},
     **{f"aspen_{c}_checked": {"feature": f"orogeny:aspen_{c}", "placement": [survive("minecraft:birch_sapling")]}
-       for c in ("yellow", "orange", "red", "green")},
+       for c in ("yellow", "orange", "red", "green", "summer")},
     "giant_larch_checked": {"feature": "orogeny:giant_larch", "placement": [survive("minecraft:spruce_sapling")]},
     "giant_tall_spruce_checked": {"feature": "orogeny:giant_tall_spruce", "placement": [survive("minecraft:spruce_sapling")]},
     "giant_golden_birch_checked": {"feature": "orogeny:giant_golden_birch", "placement": [survive("minecraft:birch_sapling")]},
@@ -509,14 +512,15 @@ biome("temperate_rainforest", id=60, base="old_growth_spruce_taiga", temp=0.4, d
            "orogeny:patch_moss_carpet", "minecraft:brown_mushroom_old_growth", "minecraft:red_mushroom_old_growth",
            "minecraft:patch_berry_common", "minecraft:patch_firefly_bush_near_water"],
       top=rule((noise("surface", 0.1), "minecraft:podzol"), (noise("surface", -1e9, -0.3), "minecraft:moss_block")))
+# Aspens in summer leaf (Dec 18): foliage #7cb342, quaking aspen's bright yellow-green in July sun.
 biome("aspen_parkland", id=61, base="plains", temp=0.4, downfall=0.5,
-      colors={"grass_color": "#9cb85a", "foliage_color": "#b9b241"},
+      colors={"grass_color": "#9cb85a", "foliage_color": "#7cb342"},
       veg=["orogeny:trees_aspen", "minecraft:patch_tall_grass_2", "minecraft:patch_grass_plain", "minecraft:flower_plains",
            "minecraft:patch_bush", "minecraft:patch_leaf_litter", "minecraft:patch_firefly_bush_near_water"],
       top=None, tags=["is_forest"])
 # Dense stands of aspen on cool mountainsides (Rocky Mountain aspen groves); the same aspens as the parkland.
 biome("aspen_grove", id=74, base="birch_forest", temp=0.4, downfall=0.7,
-      colors={"grass_color": "#7fae55", "foliage_color": "#d6b43a"},
+      colors={"grass_color": "#7fae55", "foliage_color": "#74ad3e"},
       veg=["orogeny:trees_aspen_grove", "minecraft:patch_tall_grass_2", "minecraft:patch_grass_forest",
            "minecraft:flower_meadow", "minecraft:patch_large_fern", "minecraft:patch_leaf_litter",
            "minecraft:patch_berry_rare"],
