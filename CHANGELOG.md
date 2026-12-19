@@ -15,6 +15,10 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Canyons no longer form as round patches spreading over flat ground. A canyon now takes only the walls of the valley its river runs in, a little past their tops and the floor between them, so it follows the slopes and stays off open ground. Where a river crosses flat land, no canyon forms there.
 - Yosemite is much larger and follows the land: from each valley deep and steep enough to start one, it spreads up to about 5 km along the rivers and streams around it (thinning out over the last 2 km), covering each valley up its walls, with a ragged, irregular border instead of a smooth round edge.
 
+### Lakes
+- Lakes can be much larger: up to about 22 km² (several kilometres across), ten times the old limit. Big basins that used to stay dry, or held only a small lake at the bottom, now fill. New setting `rivers.lake_max_area` (native pixels of 30 m; default 25000, was fixed at 2500).
+- A big lake reaching across several hydrology regions is now judged whole on the full area each region computes, so it keeps one level and isn't cut off where regions meet.
+
 ### Aspens
 - Aspen groves and aspen parkland show aspens in their summer leaf, as in July: bright, slightly yellowish green, with some stands a shade darker, as neighbouring aspen clones differ. They used to be in autumn colours (yellow, orange and red). The yellow aspens among the maple forest's autumn colours are unchanged.
 

@@ -133,6 +133,8 @@ public final class TerrainDiffusionConfig {
     public static float riverMaxHeightMetres() { return readFloat("rivers.max_water_m", 6000f); }
     public static int lakeMinArea() { return readInt("rivers.lake_min_area", 150); }
     public static float lakeMinDepth() { return readFloat("rivers.lake_min_depth", 2f); }
+    /** Largest lake (native pixels, 30 m square each; 25000 is about 22 km²). Bigger closed basins aren't filled. */
+    public static int lakeMaxArea() { return readInt("rivers.lake_max_area", 25000); }
 
     /** Tectonic sea-floor features and oceanic islands (ridges, trenches, island arcs, hotspot chains, atolls). */
     public static boolean oceanFeatures() { return readBoolean("oceans.features", true); }

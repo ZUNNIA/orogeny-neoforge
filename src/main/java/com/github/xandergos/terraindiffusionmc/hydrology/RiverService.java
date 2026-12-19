@@ -46,6 +46,16 @@ public final class RiverService {
         public final int[] lakeAnchorI, lakeAnchorJ;
 
         Region(int i0, int j0, int height, int width, RiverMap.Result res, float[] climate, int ri, int rj, int regionSize) {
+            this(i0, j0, height, width, res, climate, ri, rj, regionSize, null, 0, 0);
+        }
+
+        /**
+         * As above; with {@code full} (the lakes of the whole computed window this region was cut from, {@code off}
+         * pixels larger on every side, {@code fullW} wide), lakes are judged whole or cut off on that window rather than
+         * on the kept one, so a big lake reaching far past the kept margin is still whole (Dec 18, bigger lakes).
+         */
+        Region(int i0, int j0, int height, int width, RiverMap.Result res, float[] climate, int ri, int rj, int regionSize,
+               LakeInfo full, int fullW, int off) {
             this.i0 = i0; this.j0 = j0; this.height = height; this.width = width;
             this.ri = ri; this.rj = rj; this.regionSize = regionSize;
             this.cls = res.cls; this.downstream = res.downstream; this.surface = res.surface; this.elev = res.elev;
@@ -56,6 +66,15 @@ public final class RiverService {
                     : java.util.Arrays.copyOfRange(climate, 2 * height * width, 3 * height * width);
             // Lake components.
             int n = height * width;
+            if (full != null) {
+                lakeComp = new int[n];
+                for (int r = 0; r < height; r++)
+                    for (int c = 0; c < width; c++) lakeComp[r * width + c] = full.comp[(r + off) * fullW + c + off];
+                lakeComplete = full.complete;
+                lakeAnchorI = full.anchorI;
+                lakeAnchorJ = full.anchorJ;
+                return;
+            }
             lakeComp = new int[n];
             java.util.Arrays.fill(lakeComp, -1);
             java.util.List<int[]> info = new java.util.ArrayList<>();   // {complete, anchor index}
@@ -157,6 +176,56 @@ public final class RiverService {
             if (r < 0 || c < 0 || r >= height || c >= width) return -1;
             return r * width + c;
         }
+    }
+
+    /** Lakes of a window: per pixel its lake (or -1); per lake, whether it is whole (clear of the window's edge) and its anchor. */
+    static final class LakeInfo {
+        final int[] comp;
+        final boolean[] complete;
+        final int[] anchorI, anchorJ;
+
+        LakeInfo(int[] comp, boolean[] complete, int[] anchorI, int[] anchorJ) {
+            this.comp = comp; this.complete = complete; this.anchorI = anchorI; this.anchorJ = anchorJ;
+        }
+    }
+
+    /**
+     * The lakes of a computed window (i0, j0 its first pixel): 4-connected lake pixels, whole unless they come within two
+     * pixels of the window's edge, anchored at their lowest ground (ties to the smallest global row, then column, so
+     * every region picks the same anchor).
+     */
+    static LakeInfo lakeInfo(byte[] cls, float[] elev, float[] surface, int height, int width, int i0, int j0) {
+        int n = height * width;
+        int[] comp = new int[n];
+        java.util.Arrays.fill(comp, -1);
+        java.util.List<int[]> info = new java.util.ArrayList<>();
+        int[] stack = new int[n];
+        for (int s = 0; s < n; s++) {
+            if (comp[s] >= 0 || cls[s] != RiverMap.LAKE) continue;
+            int id = info.size(), sp = 0, anchor = s;
+            boolean complete = true;
+            comp[s] = id;
+            stack[sp++] = s;
+            while (sp > 0) {
+                int k = stack[--sp], r = k / width, c = k % width;
+                if (r <= 1 || c <= 1 || r >= height - 2 || c >= width - 2) complete = false;
+                float ek = elev != null ? elev[k] : surface[k], ea = elev != null ? elev[anchor] : surface[anchor];
+                if (ek < ea || (ek == ea && k < anchor)) anchor = k;   // row-major, so smallest row then column
+                if (r > 0 && comp[k - width] < 0 && cls[k - width] == RiverMap.LAKE) { comp[k - width] = id; stack[sp++] = k - width; }
+                if (r < height - 1 && comp[k + width] < 0 && cls[k + width] == RiverMap.LAKE) { comp[k + width] = id; stack[sp++] = k + width; }
+                if (c > 0 && comp[k - 1] < 0 && cls[k - 1] == RiverMap.LAKE) { comp[k - 1] = id; stack[sp++] = k - 1; }
+                if (c < width - 1 && comp[k + 1] < 0 && cls[k + 1] == RiverMap.LAKE) { comp[k + 1] = id; stack[sp++] = k + 1; }
+            }
+            info.add(new int[]{complete ? 1 : 0, anchor});
+        }
+        boolean[] complete = new boolean[info.size()];
+        int[] ai = new int[info.size()], aj = new int[info.size()];
+        for (int q = 0; q < info.size(); q++) {
+            complete[q] = info.get(q)[0] == 1;
+            ai[q] = i0 + info.get(q)[1] / width;
+            aj[q] = j0 + info.get(q)[1] % width;
+        }
+        return new LakeInfo(comp, complete, ai, aj);
     }
 
     private static final int MAX_REGIONS = 24;
@@ -264,7 +333,9 @@ public final class RiverService {
             clim = new float[3 * s * s];
             for (int ch = 0; ch < 3; ch++) System.arraycopy(crop(climate, ch, span, off, s), 0, clim, ch * s * s, s * s);
         }
-        return new Region(i0 + off, j0 + off, s, s, cut, clim, ri, rj, size);
+        // Lakes judged on the whole computed window (see Region's second constructor).
+        LakeInfo lakes = lakeInfo(res.cls, res.elev, res.surface, span, span, i0, j0);
+        return new Region(i0 + off, j0 + off, s, s, cut, clim, ri, rj, size, lakes, span, off);
     }
 
     private static float[] crop(float[] a, int channel, int span, int off, int s) {

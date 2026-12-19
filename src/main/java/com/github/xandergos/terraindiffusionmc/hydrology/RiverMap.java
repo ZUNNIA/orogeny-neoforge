@@ -45,8 +45,13 @@ public final class RiverMap {
          * before each region is computed (the scale can change between worlds; the region cache is cleared then).
          */
         public volatile int blockScale = 1;
-        /** Larger depressions are artefacts of the generated terrain (a basin the sea would drain), not lakes. */
-        public int lakeMaxArea = 2500;
+        /**
+         * Larger depressions are artefacts of the generated terrain (a basin the sea would drain), not lakes. Dec 18
+         * (Calvin: lakes should be able to be much larger): 25000 pixels, about 22 km² (was 2500). A lake must still fit
+         * in the window its region computes (240 pixels round the region's square), which a lake of this size does
+         * unless it is very long and thin.
+         */
+        public int lakeMaxArea = 25000;
         public float lakeMinDepth = 2f;
         /** No water above this terrain height (metres) or below this temperature (deg C). */
         public float maxElevM = 6000f, minTempC = -15f;
