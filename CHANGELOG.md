@@ -11,6 +11,10 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 ### Sea floor
 - Sand waves on the continental shelves look like real sand-wave fields: evenly spaced, gently curving crests that now and then end or fork, instead of blobs, loops and squiggles. They no longer run dead straight east-west or north-south where the current lines up with the world's axes. Shelves in already generated chunks keep their old sand waves, so a low step can show where new chunks meet them.
 
+### Canyons and Yosemite
+- Canyons no longer form as round patches spreading over flat ground. A canyon now takes only the walls of the valley its river runs in, a little past their tops and the floor between them, so it follows the slopes and stays off open ground. Where a river crosses flat land, no canyon forms there.
+- Yosemite is much larger and follows the land: from each valley deep and steep enough to start one, it spreads up to about 5 km along the rivers and streams around it (thinning out over the last 2 km), covering each valley up its walls, with a ragged, irregular border instead of a smooth round edge.
+
 ### Structures
 - Structures from other mods no longer line up in a grid. Some mods space a structure almost evenly (Dungeons and Taverns' trident trial monument sits within 10 chunks of the same spot in every 200-chunk cell), which vanilla's small oceans hide but Orogeny's wide oceans showed as a perfect lattice. In Orogeny worlds, structure sets whose separation is more than half their spacing now scatter over three quarters of each cell, with the same number of structures. Vanilla's structures and most mods' are unchanged; `/locate` matches.
 - Ocean structures from other mods are recognised as ocean structures: any structure that can only start in ocean biomes is no longer dropped by the "land structure over water" check, and is thinned like vanilla's (`oceans.structure_frequency`). Dungeons and Taverns' ocean monument, which replaces vanilla's, was being dropped everywhere.

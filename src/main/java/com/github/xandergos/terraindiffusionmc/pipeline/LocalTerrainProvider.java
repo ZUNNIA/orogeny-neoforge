@@ -1347,7 +1347,7 @@ public final class LocalTerrainProvider {
             if (arid && aridOn) {
                 AridLandforms.mesas(elev, biomes, climate, riverDist, i1, j1, H, W, mpb);
                 if (TerrainDiffusionConfig.riversEnabled()) {
-                    AridLandforms.canyons(elev, biomes, canyonSegments(i1, j1, H, W, scale), i1, j1, H, W, scale);
+                    AridLandforms.canyons(elev, biomes, canyonSegments(i1, j1, H, W, scale), i1, j1, H, W, scale, field);
                     alluvialFans(elev, biomes, riverDist, i1, j1, H, W, scale);
                 }
                 if (full) {
@@ -1357,7 +1357,7 @@ public final class LocalTerrainProvider {
             }
             if (temperate && TerrainDiffusionConfig.showpieces() && TerrainDiffusionConfig.riversEnabled()) {
                 // Oct 27: Yosemite no longer cuts its valley; it claims river valleys that are already deep and steep.
-                AridLandforms.yosemiteBiomes(elev, biomes, canyonSegments(i1, j1, H, W, scale, true), field, i1, j1, H, W, scale);
+                AridLandforms.yosemiteBiomes(elev, biomes, yosemiteSegments(i1, j1, H, W, scale), field, i1, j1, H, W, scale);
             }
             if (TerrainDiffusionConfig.showpieces()) AridLandforms.yellowstoneBiomes(biomes, field, i1, j1, H, W, scale);
             // Landslips under the escarpments of Skye (and, rarely, the Highlands), Dec 9.
@@ -1430,6 +1430,151 @@ public final class LocalTerrainProvider {
             }
         }
         return out;
+    }
+
+    /**
+     * Yosemite's river corridors near the tile (see {@link AridLandforms#YOSEMITE_SPREAD_M}). First the seeds: every
+     * river and stream pixel within the spread (plus a corridor) of the tile that passes
+     * {@link AridLandforms#yosemiteSeed}. Then the corridors: every river and stream segment within a corridor of the
+     * tile, its weight the Yosemite weight times how near the nearest seed is (full to 60% of the spread, none past
+     * it), its half-width its valley's times {@link AridLandforms#YOSEMITE_CORRIDOR_FACTOR}, clamped. Both depend only
+     * on each pixel's own region data, so every tile agrees. Skipped outright when no Yosemite zone comes near.
+     */
+    private List<AridLandforms.Segment> yosemiteSegments(int i1, int j1, int H, int W, int scale) {
+        float res = WorldPipelineModelConfig.nativeResolution();
+        int spread = (int) Math.ceil(AridLandforms.YOSEMITE_SPREAD_M / res);
+        int corridor = (int) Math.ceil(AridLandforms.YOSEMITE_CORRIDOR_MAX_PX) + 2;
+        int ti0 = Math.floorDiv(i1, scale), tj0 = Math.floorDiv(j1, scale);
+        int ti1 = Math.floorDiv(i1 + H - 1, scale), tj1 = Math.floorDiv(j1 + W - 1, scale);
+        int si0 = ti0 - spread - corridor, sj0 = tj0 - spread - corridor;
+        int si1 = ti1 + spread + corridor, sj1 = tj1 + spread + corridor;
+        // Cheap gate: any Yosemite zone in the search window at all?
+        boolean zone = false;
+        for (int i = si0; i <= si1 && !zone; i += 12)
+            for (int j = sj0; j <= sj1; j += 12)
+                if (AridLandforms.yosemiteZone(i, j) > 0f) { zone = true; break; }
+        if (!zone) return List.of();
+        RiverService svc = rivers();
+        RiverService.Source source = (a, b, c, d) -> pipeline.get(a, b, c, d, true);
+        Map<Long, float[]> shapes = new java.util.HashMap<>();
+        // Seeds, bucketed by cells of the spread for the nearest-seed lookup (from the per-block cache).
+        Map<Long, List<int[]>> seeds = new java.util.HashMap<>();
+        boolean anySeed = false;
+        for (int bi = Math.floorDiv(si0, SEED_BLOCK); bi <= Math.floorDiv(si1, SEED_BLOCK); bi++) {
+            for (int bj = Math.floorDiv(sj0, SEED_BLOCK); bj <= Math.floorDiv(sj1, SEED_BLOCK); bj++) {
+                for (int[] p : yosemiteSeedBlock(bi, bj, svc, source)) {
+                    seeds.computeIfAbsent(cellKey(Math.floorDiv(p[0], spread), Math.floorDiv(p[1], spread)),
+                            q -> new ArrayList<>()).add(p);
+                    anySeed = true;
+                }
+            }
+        }
+        if (!anySeed) return List.of();
+        List<AridLandforms.Segment> out = new ArrayList<>();
+        for (int i = ti0 - corridor; i <= ti1 + corridor; i++) {
+            for (int j = tj0 - corridor; j <= tj1 + corridor; j++) {
+                RiverService.Region reg = svc.regionOfPixel(i, j, source);
+                int k = reg.index(i, j);
+                if (k < 0 || reg.temp == null || reg.precip == null) continue;
+                byte cls = reg.cls[k];
+                if (cls < RiverMap.STREAM || cls > RiverMap.MAIN) continue;
+                int d = reg.downstream[k];
+                if (d < 0) continue;
+                int di = reg.i0 + d / reg.width, dj = reg.j0 + d % reg.width;
+                float nA = nearSeed(seeds, i, j, spread), nB = nearSeed(seeds, di, dj, spread);
+                if (nA <= 0f && nB <= 0f) continue;
+                float wA = nA * AridLandforms.yosemiteWeight(i, j, reg.temp[k], reg.precip[k]);
+                RiverService.Region regB = svc.regionOfPixel(di, dj, source);
+                int kb = regB.index(di, dj);
+                float wB = kb < 0 || regB.temp == null || regB.precip == null ? wA
+                        : nB * AridLandforms.yosemiteWeight(di, dj, regB.temp[kb], regB.precip[kb]);
+                if (wA <= 0f && wB <= 0f) continue;
+                float sA = reg.size != null ? reg.size[k] : cls;
+                byte cd = reg.cls[d];
+                float sB = cd >= RiverMap.STREAM && cd <= RiverMap.MAIN ? (reg.size != null ? reg.size[d] : cd) : sA;
+                float[] shA = canyonShape(shapes, reg, i, j, AridLandforms.halfWidth(sA, i, j));
+                float[] shB = canyonShape(shapes, regB, di, dj, AridLandforms.halfWidth(sB, di, dj));
+                out.add(new AridLandforms.Segment(j + 0.5f, i + 0.5f, dj + 0.5f, di + 0.5f, reg.surface[k], reg.surface[d],
+                        corridorHw(shA[1]), corridorHw(shB[1]), wA, wB, shA[0], shB[0],
+                        (long) i * 0x9E3779B97F4A7C15L ^ (long) j * 0xC2B2AE3D27D4EB4FL));
+            }
+        }
+        return out;
+    }
+
+    /** Yosemite seeds are found and cached in blocks of this many native pixels a side. */
+    private static final int SEED_BLOCK = 64;
+    private static final java.util.concurrent.ConcurrentHashMap<Long, List<int[]>> YOSEMITE_SEEDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static volatile long yosemiteSeedsStamp = Long.MIN_VALUE;
+
+    /** The Yosemite seeds (channel pixels {i, j}) in seed block (bi, bj), cached for the world. */
+    private List<int[]> yosemiteSeedBlock(int bi, int bj, RiverService svc, RiverService.Source source) {
+        long stamp = getSeed() * 31L + cacheGeneration * 7L + WorldScaleManager.getCurrentScale();
+        if (stamp != yosemiteSeedsStamp) {
+            YOSEMITE_SEEDS.clear();
+            yosemiteSeedsStamp = stamp;
+        }
+        long key = cellKey(bi, bj);
+        List<int[]> got = YOSEMITE_SEEDS.get(key);
+        if (got != null) return got;
+        int i0 = bi * SEED_BLOCK, j0 = bj * SEED_BLOCK;
+        boolean zone = false;
+        for (int i = i0; i < i0 + SEED_BLOCK && !zone; i += 8)
+            for (int j = j0; j < j0 + SEED_BLOCK; j += 8)
+                if (AridLandforms.yosemiteZone(i, j) > 0f) { zone = true; break; }
+        List<int[]> out = new ArrayList<>();
+        if (zone) {
+            Map<Long, float[]> shapes = new java.util.HashMap<>();
+            for (int i = i0; i < i0 + SEED_BLOCK; i++) {
+                for (int j = j0; j < j0 + SEED_BLOCK; j++) {
+                    if (AridLandforms.yosemiteZone(i, j) <= 0f) continue;
+                    RiverService.Region reg = svc.regionOfPixel(i, j, source);
+                    int k = reg.index(i, j);
+                    if (k < 0 || reg.temp == null || reg.precip == null) continue;
+                    byte cls = reg.cls[k];
+                    if (cls < RiverMap.STREAM || cls > RiverMap.MAIN) continue;
+                    float w = AridLandforms.yosemiteWeight(i, j, reg.temp[k], reg.precip[k]);
+                    if (w <= 0.5f) continue;
+                    float sz = reg.size != null ? reg.size[k] : cls;
+                    float[] sh = canyonShape(shapes, reg, i, j, AridLandforms.halfWidth(sz, i, j));
+                    if (AridLandforms.yosemiteSeed(w, reg.surface[k], sh[0], sh[1])) out.add(new int[]{i, j});
+                }
+            }
+        }
+        if (YOSEMITE_SEEDS.size() > 20000) YOSEMITE_SEEDS.clear();
+        YOSEMITE_SEEDS.put(key, out);
+        return out;
+    }
+
+    private static float corridorHw(float valleyHw) {
+        return Math.max(AridLandforms.YOSEMITE_CORRIDOR_MIN_PX,
+                Math.min(AridLandforms.YOSEMITE_CORRIDOR_MAX_PX, valleyHw * AridLandforms.YOSEMITE_CORRIDOR_FACTOR));
+    }
+
+    private static long cellKey(int a, int b) {
+        return ((long) a << 32) ^ (b & 0xFFFFFFFFL);
+    }
+
+    /** 1 within 60% of the spread of the nearest seed, fading to 0 at the spread. */
+    private static float nearSeed(Map<Long, List<int[]>> seeds, int i, int j, int spread) {
+        int ci = Math.floorDiv(i, spread), cj = Math.floorDiv(j, spread);
+        long best = Long.MAX_VALUE;
+        for (int a = -1; a <= 1; a++) {
+            for (int b = -1; b <= 1; b++) {
+                List<int[]> l = seeds.get(cellKey(ci + a, cj + b));
+                if (l == null) continue;
+                for (int[] p : l) {
+                    long di = p[0] - i, dj = p[1] - j, d2 = di * di + dj * dj;
+                    if (d2 < best) best = d2;
+                }
+            }
+        }
+        if (best == Long.MAX_VALUE) return 0f;
+        float t = (float) Math.sqrt(best) / spread;
+        if (t >= 1f) return 0f;
+        if (t <= 0.6f) return 1f;
+        float x = (t - 0.6f) / 0.4f;
+        return 1f - x * x * (3f - 2f * x);
     }
 
     /**

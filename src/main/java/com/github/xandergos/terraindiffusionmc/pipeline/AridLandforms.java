@@ -184,7 +184,64 @@ public final class AridLandforms {
      */
     public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
                                int scale) {
-        canyons(elev, biomes, segments, i1, j1, H, W, scale, false);
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, false, null);
+    }
+
+    /** As above, kept to the valley walls the model drew ({@link #wallMask}) when {@code field} is given. */
+    public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
+                               int scale, Field field) {
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, false, field);
+    }
+
+    /** Ground steeper than this (rise over run) is a canyon wall; fully from the second value. */
+    static final float CANYON_WALL_SLOPE_MIN = 0.12f, CANYON_WALL_SLOPE_FULL = 0.24f;
+    /** How far past the walls a canyon reaches (native pixels): over the rim and onto the floor at their foot. */
+    static final int CANYON_WALL_REACH_PX = 2;
+    /** Near the river (inner 40% of the half-width) a canyon's floor joins it if walls are within this many pixels. */
+    static final int CANYON_FLOOR_REACH_PX = 4;
+
+    /**
+     * Canyon walls (0..1) on the native grid {@code nh x nw} whose cell (0, 0) is native pixel (ni0, nj0): how steep the
+     * model's ground is at or within {@code R} pixels of each pixel ({@link #CANYON_WALL_REACH_PX} for the walls,
+     * {@link #CANYON_FLOOR_REACH_PX} for the floor near the river, so a narrow floor between walls stays canyon).
+     *
+     * <p>Dec 18 (Calvin: canyons formed as perfect circles and spanned flat ground). A canyon's reach around its river
+     * is a radius from the highest ground anywhere around it, up to a kilometre; on flat ground with no rim in reach
+     * that radius was the maximum, so the canyon biome and its terraces filled a disc. Now a canyon takes only its
+     * valley's walls and a little past them (over the rim, and the floor at their foot), so it follows the slopes the
+     * model drew and stays off open ground. From the tile's model ground with its margin, so tiles agree.
+     */
+    static float[] wallMask(Field field, int ni0, int nj0, int nh, int nw, int scale, int R) {
+        float res = WorldPipelineModelConfig.nativeResolution();
+        int B = R + 1, gh = nh + 2 * B, gw = nw + 2 * B;
+        float[] g = new float[gh * gw];
+        for (int r = 0; r < gh; r++) {
+            for (int c = 0; c < gw; c++) {
+                g[r * gw + c] = field.ground((ni0 - B + r + 0.5f) * scale, (nj0 - B + c + 0.5f) * scale);
+            }
+        }
+        float[] steep = new float[gh * gw];
+        for (int r = 1; r < gh - 1; r++) {
+            for (int c = 1; c < gw - 1; c++) {
+                float sx = (g[r * gw + c + 1] - g[r * gw + c - 1]) / (2f * res);
+                float sz = (g[(r + 1) * gw + c] - g[(r - 1) * gw + c]) / (2f * res);
+                steep[r * gw + c] = smoothstep(CANYON_WALL_SLOPE_MIN, CANYON_WALL_SLOPE_FULL, (float) Math.sqrt(sx * sx + sz * sz));
+            }
+        }
+        float[] out = new float[nh * nw];
+        for (int r = 0; r < nh; r++) {
+            for (int c = 0; c < nw; c++) {
+                float m = 0f;
+                for (int dr = -R; dr <= R && m < 1f; dr++) {
+                    for (int dc = -R; dc <= R; dc++) {
+                        if (dr * dr + dc * dc > R * R + 1) continue;
+                        m = Math.max(m, steep[(r + B + dr) * gw + c + B + dc]);
+                    }
+                }
+                out[r * nw + c] = m;
+            }
+        }
+        return out;
     }
 
     /**
@@ -194,11 +251,18 @@ public final class AridLandforms {
      */
     public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
                                int scale, boolean yosemite) {
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, yosemite, null);
+    }
+
+    private static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
+                                int scale, boolean yosemite, Field field) {
         if (segments.isEmpty()) return;
         float metresPerBlock = WorldPipelineModelConfig.nativeResolution() / scale;
         final float NONE = 1e9f;
         int ni0 = Math.floorDiv(i1, scale) - 2, nj0 = Math.floorDiv(j1, scale) - 2;
         int nh = Math.floorDiv(i1 + H - 1, scale) + 3 - ni0 + 1, nw = Math.floorDiv(j1 + W - 1, scale) + 3 - nj0 + 1;
+        float[] walls = field != null ? wallMask(field, ni0, nj0, nh, nw, scale, CANYON_WALL_REACH_PX) : null;
+        float[] floors = field != null ? wallMask(field, ni0, nj0, nh, nw, scale, CANYON_FLOOR_REACH_PX) : null;
         float[] tn = new float[nh * nw], in = new float[nh * nw];
         java.util.Arrays.fill(tn, NONE);
         boolean any = false;
@@ -228,6 +292,10 @@ public final class AridLandforms {
                     float depth = Math.max(0f, s.rimA() + (s.rimB() - s.rimA()) * t - level);
                     // Only deep valleys become canyons: shallow ones (grassland streams) were flagged as canyon too.
                     w *= yosemite ? smoothstep(250f, 500f, depth) : smoothstep(80f, 200f, depth);
+                    if (walls != null) {
+                        int kk = r * nw + c;
+                        w *= Math.max(walls[kk], floors[kk] * (1f - smoothstep(0.3f, 0.45f, u)));
+                    }
                     if (w <= 0f) continue;
                     float tgt = level + (1f - w) * 600f + (yosemite ? uProfile(u, depth) : profile(u, depth, f1, f2));
                     int k = r * nw + c;
@@ -294,14 +362,15 @@ public final class AridLandforms {
         return g;
     }
 
-    // ---- Terralith's Yosemite and Yellowstone, placed only where the terrain already suits them (Oct 27) ----
+    // ---- Yosemite and Yellowstone, placed only where the terrain already suits them (Oct 27) ----
 
     /**
-     * Yosemite (Terralith's yosemite_cliffs and yosemite_lowlands) in river valleys of the Yosemite zones that are
-     * already deep (rim at least about 300 m over the river) and steep-walled (the walls average 25-35 degrees or more
-     * up to three quarters of the depth): nothing is cut or raised. Inside such a valley, its floor (low and gentle)
-     * becomes the lowlands and its walls and upper slopes the cliffs. The valley's rim, half-width and river level come
-     * from the river regions (canyonSegments), the same in every tile; the slope from the model ground (field).
+     * Yosemite and its lowlands along the river corridors of {@code segments} (see {@link #YOSEMITE_SPREAD_M}: each
+     * segment's half-width is already its corridor's, and its weight already fades with the distance to the nearest
+     * qualifying valley). Nothing is cut or raised. Each native pixel keeps the strongest corridor over it as
+     * score = weight x (1 - distance / corridor); a block is Yosemite where the score passes a threshold shifted by
+     * noise, so the border is ragged at two scales. Inside, low gentle ground (under 22% of the valley's depth over
+     * its river, slope under 0.4) becomes the lowlands and the rest the cliffs.
      */
     public static void yosemiteBiomes(float[] elev, short[] biomes, List<Segment> segments, Field field, int i1, int j1,
                                       int H, int W, int scale) {
@@ -309,10 +378,10 @@ public final class AridLandforms {
         float res = WorldPipelineModelConfig.nativeResolution(), metresPerBlock = res / scale;
         int ni0 = Math.floorDiv(i1, scale) - 2, nj0 = Math.floorDiv(j1, scale) - 2;
         int nh = Math.floorDiv(i1 + H - 1, scale) + 3 - ni0 + 1, nw = Math.floorDiv(j1 + W - 1, scale) + 3 - nj0 + 1;
-        float[] in = new float[nh * nw], lv = new float[nh * nw], dp = new float[nh * nw];
+        float[] sc = new float[nh * nw], lv = new float[nh * nw], dp = new float[nh * nw];
         boolean any = false;
         for (Segment s : segments) {
-            float hwMax = Math.max(s.hwA(), s.hwB()) * CANYON_LOOK;
+            float hwMax = Math.max(s.hwA(), s.hwB());
             int r0 = Math.max(0, (int) Math.floor(Math.min(s.az(), s.bz()) - hwMax) - ni0);
             int r1 = Math.min(nh - 1, (int) Math.ceil(Math.max(s.az(), s.bz()) + hwMax) - ni0);
             int c0 = Math.max(0, (int) Math.floor(Math.min(s.ax(), s.bx()) - hwMax) - nj0);
@@ -327,20 +396,15 @@ public final class AridLandforms {
                     float qx = s.ax() + t * ex - x, qz = s.az() + t * ez - z;
                     float hw = s.hwA() + (s.hwB() - s.hwA()) * t;
                     float u = (float) Math.sqrt(qx * qx + qz * qz) / hw;
-                    if (u >= CANYON_LOOK) continue;
+                    if (u >= 1f) continue;
                     float w = s.wA() + (s.wB() - s.wA()) * t;
-                    if (w <= 0f) continue;
-                    float level = s.levelA() + (s.levelB() - s.levelA()) * t;
-                    float depth = Math.max(0f, s.rimA() + (s.rimB() - s.rimA()) * t - level);
-                    float wall = 0.75f * depth / Math.max(1f, hw * res);   // mean wall gradient
-                    // A valley deep and steep-walled enough already (eased Oct 27, was 280-450 m and 0.45-0.7).
-                    w *= smoothstep(200f, 360f, depth) * smoothstep(0.38f, 0.6f, wall);
-                    float inside = w * (1f - smoothstep(1.1f, CANYON_LOOK, u));
+                    float score = w * (1f - u);
                     int k = r * nw + c;
-                    if (inside > in[k]) {
-                        in[k] = inside;
+                    if (score > sc[k]) {
+                        sc[k] = score;
+                        float level = s.levelA() + (s.levelB() - s.levelA()) * t;
                         lv[k] = level;
-                        dp[k] = depth;
+                        dp[k] = Math.max(150f, s.rimA() + (s.rimB() - s.rimA()) * t - level);
                         any = true;
                     }
                 }
@@ -355,12 +419,17 @@ public final class AridLandforms {
                 fx = Math.max(0f, Math.min(nw - 1.001f, fx));
                 int z0 = (int) fz, x0 = (int) fx;
                 float tz = fz - z0, tx = fx - x0;
-                if (bilerp(in, nw, z0, x0, tz, tx) <= 0.4f) continue;
+                float score = bilerp(sc, nw, z0, x0, tz, tx);
+                if (score <= 0.02f) continue;
+                float wx = (j1 + c) * metresPerBlock, wz = (i1 + r) * metresPerBlock;
+                float edge = 0.3f + 0.2f * YOSEMITE_EDGE.GetNoise(wx, wz) + 0.08f * YOSEMITE_EDGE_FINE.GetNoise(wx, wz);
+                if (score <= edge) continue;
                 int k = r * W + c;
-                if (BiomeClassifier.isOceanBiome(biomes[k])) continue;
+                short b = biomes[k];
+                if (BiomeClassifier.isOceanBiome(b) || b == RegionalBiomes.GLACIER) continue;
                 // The valley the nearest pixel belongs to: river level and depth.
                 int kn = Math.round(fz) * nw + Math.round(fx);
-                float depth = dp[kn] > 0f ? dp[kn] : 1f;
+                float depth = dp[kn] > 0f ? dp[kn] : 150f;
                 float rel = (elev[k] - lv[kn]) / depth;
                 float cz = i1 + r + 0.5f, cx = j1 + c + 0.5f;
                 float sx = (field.ground(cz, cx + g) - field.ground(cz, cx - g)) / (2f * g * metresPerBlock);
@@ -418,6 +487,38 @@ public final class AridLandforms {
      * full strength (was 0.55: 10% and 5%).
      */
     static final float YOSEMITE_ZONE_LEVEL = 0.35f;
+
+    /** The Yosemite zone alone (0..1) at native pixel (i, j), without the climate: a cheap test for skipping work. */
+    public static float yosemiteZone(int i, int j) {
+        float m = WorldPipelineModelConfig.nativeResolution();
+        return smoothstep(YOSEMITE_ZONE_LEVEL, YOSEMITE_ZONE_LEVEL + 0.12f, YOSEMITE_ZONE.GetNoise(j * m, i * m));
+    }
+
+    /**
+     * Whether a channel pixel is a Yosemite seed: a valley at least 200-360 m deep with walls averaging 0.38-0.6 or
+     * steeper up to three quarters of its depth (the test Yosemite always used), in a Yosemite zone with the right
+     * climate. {@code weight} is {@link #yosemiteWeight}; rim and half-width as {@code canyonShape} gives them.
+     */
+    public static boolean yosemiteSeed(float weight, float level, float rim, float hwPx) {
+        if (weight <= 0f) return false;
+        float res = WorldPipelineModelConfig.nativeResolution();
+        float depth = Math.max(0f, rim - level);
+        float wall = 0.75f * depth / Math.max(1f, hwPx * res);
+        return weight * smoothstep(200f, 360f, depth) * smoothstep(0.38f, 0.6f, wall) > 0.5f;
+    }
+
+    /**
+     * Dec 18 (Calvin: Yosemite formed as round patches; "where it forms, make the biome much larger, following along
+     * rivers and streams, and make the border noisier"). A Yosemite starts in a qualifying valley ({@link #yosemiteSeed})
+     * and spreads along the rivers and streams within {@link #YOSEMITE_SPREAD_M} of it, fading over the last 40%,
+     * each channel carrying a corridor {@link #YOSEMITE_CORRIDOR_MIN_PX}-{@link #YOSEMITE_CORRIDOR_MAX_PX} native pixels
+     * wide on each side (its valley's half-width x {@link #YOSEMITE_CORRIDOR_FACTOR}), with a ragged noise edge.
+     */
+    public static final float YOSEMITE_SPREAD_M = 5000f;
+    public static final float YOSEMITE_CORRIDOR_MIN_PX = 16f, YOSEMITE_CORRIDOR_MAX_PX = 48f, YOSEMITE_CORRIDOR_FACTOR = 1.5f;
+    /** Edge noise for Yosemite's border: broad lobes and fine raggedness (world metres). */
+    private static final FastNoiseLite YOSEMITE_EDGE = noise(7412, 1f / 900f, 3);
+    private static final FastNoiseLite YOSEMITE_EDGE_FINE = noise(7413, 1f / 140f, 2);
 
     /** Yosemite weight (0..1) at native pixel (i, j) with climate t, p: temperate, wet mountains in Yosemite zones. */
     public static float yosemiteWeight(int i, int j, float t, float p) {
