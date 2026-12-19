@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 (Minecraft 26.4)
 
 ### Icebergs
 - Iceberg fields and ice islands are no longer cut off along straight lines. Each area's icebergs are now worked out once and saved with the world (`orogeny/iceberg_plans.bin` in the world folder), so chunks generated later, after a restart, or by pregeneration tools such as Chunky and Distant Horizons always build the same bergs. Before, the plan could come out slightly differently when it was worked out again, and chunks from the two versions met in a straight cut.
@@ -16,12 +16,13 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Yosemite is much larger and follows the land: from each valley deep and steep enough to start one, it spreads up to about 5 km along the rivers and streams around it (thinning out over the last 2 km), covering each valley up its walls, with a ragged, irregular border instead of a smooth round edge.
 
 ### Biomes
-- Climate groups retuned toward about 12% tropical, 12% arid, 39% temperate, 30% continental and 7% polar land (from 15, 15, 35, 28, 7; measured on a fresh world: 12, 15.5, 36, 30, 6.5). Tropical biomes start at a mean of about 21.5 °C (was 20), temperate forest gives way to taiga below about 8.6 °C (was 8), and land between 20 °C and the tropics is temperate woodland, with savanna only where trees are really sparse.
+- Climate groups rebalanced again, measured on a fresh world: about 12% tropical, 15.5% arid, 36% temperate, 30% continental and 6.5% polar land (1.1.1: 20, 15, 33, 25, 7). Tropical biomes start at a mean of about 21.5 °C (was 18), temperate forest gives way to taiga below about 8.6 °C, and land between 20 °C and the tropics is temperate woodland, with savanna only where trees are really sparse. Arid land stays a little above its 12% goal because this terrain's deserts really are that dry.
+- Desert dunes are the same size in blocks at every world scale (about 130-230 blocks apart and up to ~16 blocks tall), so at scales 2-5 they are rolling sand hills instead of tight rings of one-block sand steps.
 
 ### Lakes
 - Lakes can be much larger: up to about 22 km² (several kilometres across), ten times the old limit. Big basins that used to stay dry, or held only a small lake at the bottom, now fill. New setting `rivers.lake_max_area` (native pixels of 30 m; default 25000, was fixed at 2500).
 - Lakes follow the landscape, as on Earth:
-  - Water balance first: a basin keeps a full lake only if the water its catchment sheds (rain less what land and plants evaporate) is more than the lake would evaporate. Otherwise it is a closed basin with no river leaving it: a smaller terminal lake sized to that balance (like the Great Salt Lake), or, in desert, a dry playa that becomes salt flats.
+  - Water balance first: a basin keeps a full lake only if the water its catchment sheds (rain less what land and plants evaporate) is more than the lake would evaporate. Otherwise it is a closed basin with no river leaving it, holding a smaller terminal lake sized to that balance (like the Great Salt Lake), or only a shallow pan on its floor when it is very dry (salt flats in desert biomes).
   - Basins that overflow keep their lakes where ice-age glaciers scoured the ground (cold climates, high mountains), and less often elsewhere; wetter climates keep more of them. Long, branching basins (valleys the terrain happened to dam) are the likeliest to drain, through an outlet the river cuts through the rim; deep round basins keep their lakes more often.
   - In a test on terrain from a real world: warm semi-arid hills went from 10% of the land under lakes to about 3% (a few terminal lakes in closed basins), while cold, wet hills kept their lake district (4%). Setting `rivers.realistic_lakes` (default true; false fills every basin as before).
 - A big lake reaching across several hydrology regions is now judged whole on the full area each region computes, so it keeps one level and isn't cut off where regions meet.
@@ -38,6 +39,11 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Structures from other mods no longer line up in a grid. Some mods space a structure almost evenly (Dungeons and Taverns' trident trial monument sits within 10 chunks of the same spot in every 200-chunk cell), which vanilla's small oceans hide but Orogeny's wide oceans showed as a perfect lattice. In Orogeny worlds, structure sets whose separation is more than half their spacing now scatter over three quarters of each cell, with the same number of structures. Vanilla's structures and most mods' are unchanged; `/locate` matches.
 - Ocean structures from other mods are recognised as ocean structures: any structure that can only start in ocean biomes is no longer dropped by the "land structure over water" check, and is thinned like vanilla's (`oceans.structure_frequency`). Dungeons and Taverns' ocean monument, which replaces vanilla's, was being dropped everywhere.
 
+### Explorer
+- The coarse map has a Climate view: the climate group of each coarse pixel (tropical, arid, temperate, continental, polar), with a legend and hover readout.
+
+All of these change new chunks only: in an existing world, terrain, lakes and biomes won't line up where new chunks meet old ones.
+
 ## 1.1.1 (Minecraft 26.4)
 
 ### Structures
@@ -46,9 +52,8 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Both rules apply to structures from other mods too, as long as they build at the surface. Underground structures (strongholds, mineshafts, trial chambers, ancient cities) are unchanged. `/locate` and maps agree with what generates.
 
 ### Biomes
-- Climate groups rebalanced: about 15% tropical, 15% arid, 35% temperate, 28% continental and 7% polar land. Jungles and other tropical biomes are more common (they now start at an average temperature of about 20 °C instead of 26 °C), dry tropical lowlands become savanna, and temperate forest gives way to taiga below about 8 °C.
+- Climate groups closer to a real-world balance: about 20% tropical, 15% arid, 33% temperate, 25% continental and 7% polar land. Jungles and other tropical biomes are much more common (they now start at an average temperature of about 18 °C instead of 26 °C), and dry tropical lowlands become savanna.
 - Mirage isles are now much rarer than mushroom islands (about 25 times rarer than before).
-- Desert dunes are the same size in blocks at every world scale (about 130-230 blocks apart and up to ~16 blocks tall), so at scales 2-5 they are rolling sand hills instead of tight rings of one-block sand steps.
 
 These change new chunks only; in an existing world, biomes won't line up where new chunks meet old ones.
 
