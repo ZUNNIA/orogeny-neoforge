@@ -3,6 +3,8 @@
   "values": [
     "orogeny:cloud_forest",
     "orogeny:karst",
-    "orogeny:mirage_isles"
+    "orogeny:mirage_isles",
+    "orogeny:pillar_forest",
+    "orogeny:sunken_forest"
   ]
 }

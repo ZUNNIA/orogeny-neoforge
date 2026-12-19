@@ -219,13 +219,13 @@ public final class AridLandforms {
      */
     public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
                                int scale) {
-        canyons(elev, biomes, segments, i1, j1, H, W, scale, false, null);
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, MODE_CANYON, null);
     }
 
     /** As above, kept to the valley walls the model drew ({@link #wallMask}) when {@code field} is given. */
     public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
                                int scale, Field field) {
-        canyons(elev, biomes, segments, i1, j1, H, W, scale, false, field);
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, MODE_CANYON, field);
     }
 
     /** Ground steeper than this (rise over run) is a canyon wall; fully from the second value. */
@@ -286,11 +286,15 @@ public final class AridLandforms {
      */
     public static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
                                int scale, boolean yosemite) {
-        canyons(elev, biomes, segments, i1, j1, H, W, scale, yosemite, null);
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, yosemite ? MODE_YOSEMITE : MODE_CANYON, null);
     }
 
+    /** What {@link #canyons} cuts: canyons, Yosemite valleys or sunken forests. */
+    static final int MODE_CANYON = 0, MODE_YOSEMITE = 1, MODE_SUNKEN = 2;
+
     private static void canyons(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
-                                int scale, boolean yosemite, Field field) {
+                                int scale, int mode, Field field) {
+        boolean yosemite = mode == MODE_YOSEMITE, sunken = mode == MODE_SUNKEN;
         if (segments.isEmpty()) return;
         float metresPerBlock = WorldPipelineModelConfig.nativeResolution() / scale;
         final float NONE = 1e9f;
@@ -326,13 +330,15 @@ public final class AridLandforms {
                     float level = s.levelA() + (s.levelB() - s.levelA()) * t;
                     float depth = Math.max(0f, s.rimA() + (s.rimB() - s.rimA()) * t - level);
                     // Only deep valleys become canyons: shallow ones (grassland streams) were flagged as canyon too.
-                    w *= yosemite ? smoothstep(250f, 500f, depth) : smoothstep(80f, 200f, depth);
+                    w *= yosemite ? smoothstep(250f, 500f, depth)
+                            : sunken ? smoothstep(SUNKEN_MIN_DEPTH_M, SUNKEN_FULL_DEPTH_M, depth) : smoothstep(80f, 200f, depth);
                     if (walls != null) {
                         int kk = r * nw + c;
                         w *= Math.max(walls[kk], floors[kk] * (1f - smoothstep(0.3f, 0.45f, u)));
                     }
                     if (w <= 0f) continue;
-                    float tgt = level + (1f - w) * 600f + (yosemite ? uProfile(u, depth) : profile(u, depth, f1, f2));
+                    float tgt = level + (1f - w) * 600f + (yosemite ? uProfile(u, depth)
+                            : sunken ? sunkenProfile(u, depth) : profile(u, depth, f1, f2));
                     int k = r * nw + c;
                     if (tgt < tn[k]) tn[k] = tgt;
                     float inside = w * (1f - smoothstep(0.9f, 1.05f, u));
@@ -360,7 +366,8 @@ public final class AridLandforms {
                 int k = r * W + c;
                 if (BiomeClassifier.isOceanBiome(biomes[k])) continue;
                 if (tgt < elev[k]) elev[k] = tgt;
-                if (bilerp(in, nw, z0, x0, tz, tx) > 0.4f) biomes[k] = yosemite ? RegionalBiomes.YOSEMITE : RegionalBiomes.CANYON;
+                if (bilerp(in, nw, z0, x0, tz, tx) > 0.4f) biomes[k] = yosemite ? RegionalBiomes.YOSEMITE
+                        : sunken ? RegionalBiomes.SUNKEN_FOREST : RegionalBiomes.CANYON;
             }
         }
     }
@@ -561,6 +568,58 @@ public final class AridLandforms {
         if (climate <= 0f) return 0f;
         float m = WorldPipelineModelConfig.nativeResolution();
         return climate * smoothstep(YOSEMITE_ZONE_LEVEL, YOSEMITE_ZONE_LEVEL + 0.12f, YOSEMITE_ZONE.GetNoise(j * m, i * m));
+    }
+
+    // ---- Sunken forests (Dec 19) ----
+
+    /**
+     * Sunken forest zones (world metres): about a quarter of hot, wet country, in patches of several kilometres. Inside
+     * them, rivers in deep valleys (a sunken forest needs at least {@link #SUNKEN_MIN_DEPTH_M} of valley over its
+     * river) get a gorge with a broad, flat jungle floor and sheer walls (see {@link #sunkenProfile}).
+     */
+    private static final FastNoiseLite SUNKEN_ZONE = noise(7431, 1f / 9000f, 2);
+    static final float SUNKEN_ZONE_LEVEL = 0.25f;
+    /** Valley depth (m) over the river from which a sunken forest begins, and from which it is full. */
+    static final float SUNKEN_MIN_DEPTH_M = 90f, SUNKEN_FULL_DEPTH_M = 200f;
+
+    /** Sunken forest weight (0..1) at native pixel (i, j) with climate t, p: the pillar forest's hot, wet country. */
+    public static float sunkenWeight(int i, int j, float t, float p) {
+        float climate = PillarForest.climate(t, p);
+        if (climate <= 0f) return 0f;
+        float m = WorldPipelineModelConfig.nativeResolution();
+        return climate * smoothstep(SUNKEN_ZONE_LEVEL, SUNKEN_ZONE_LEVEL + 0.1f, SUNKEN_ZONE.GetNoise(j * m, i * m));
+    }
+
+    /** Whether a sunken forest zone comes near native pixels [i0, i1] x [j0, j1] (cheap gate for the segment search). */
+    public static boolean sunkenZoneNear(int i0, int j0, int i1, int j1) {
+        float m = WorldPipelineModelConfig.nativeResolution();
+        for (int i = i0; i <= i1 + 12; i += 12)
+            for (int j = j0; j <= j1 + 12; j += 12)
+                if (SUNKEN_ZONE.GetNoise(j * m, i * m) > SUNKEN_ZONE_LEVEL) return true;
+        return false;
+    }
+
+    /**
+     * Cuts the sunken forests of {@code segments} (rivers through sunken forest zones, {@link #sunkenWeight}) into the
+     * tile's ground, as the canyons are cut, kept to the valleys the model drew when {@code field} is given. Columns
+     * inside get the sunken forest biome.
+     */
+    public static void sunkenForest(float[] elev, short[] biomes, List<Segment> segments, int i1, int j1, int H, int W,
+                                    int scale, Field field) {
+        canyons(elev, biomes, segments, i1, j1, H, W, scale, MODE_SUNKEN, field);
+    }
+
+    /**
+     * A sunken forest's walls (m over its river) at u half-widths out, for a valley {@code depth} deep: a broad, nearly
+     * flat floor over the inner 55% of the half-width, then sheer walls up most of the way within the next 8%, a
+     * rounded lip up to the rim, then steeply on.
+     */
+    static float sunkenProfile(float u, float depth) {
+        float g = 3f * smoothstep(0f, 0.55f, u)
+                + 0.88f * depth * smoothstep(0.55f, 0.63f, u)
+                + 0.12f * depth * smoothstep(0.63f, 0.95f, u);
+        if (u > 1f) g += (u - 1f) * 6000f;
+        return g;
     }
 
     /** Most a canyon cuts (m): its rim over the river is capped at this. */

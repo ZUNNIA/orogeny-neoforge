@@ -1158,6 +1158,46 @@ biome("isle_of_skye", id=110, base="windswept_hills", temp=0.4, downfall=0.9,
       deep=(14, {"type": "minecraft:sequence", "sequence": [cond(STEEP, SKYE_ROCK)]}, "after"),
       add_spawns={"creature": SHEEP[:1]})
 
+# ---- Tropical landform biomes (Dec 19, Calvin's references; set by the tile: AridLandforms.sunkenForest, PillarForest) ----
+SELECTORS.update({
+    # Sunken forest: a tall, crowded jungle of giant and ordinary jungle trees over jungle bushes.
+    "trees_sunken": mix("minecraft:jungle_tree", [("minecraft:mega_jungle_tree_checked", 0.35),
+                                                  ("minecraft:jungle_bush", 0.25), ("minecraft:fallen_jungle_tree", 0.02)]),
+    # Pillar forest: jungle trees and bushes with blossoming cherries, on the valley floors and the pillars' tops.
+    "trees_pillar": mix("minecraft:jungle_tree", [("minecraft:jungle_bush", 0.35), ("minecraft:cherry_checked", 0.25),
+                                                  ("minecraft:mega_jungle_tree_checked", 0.05)]),
+})
+PLACED.update({
+    "trees_sunken": trees("orogeny:trees_sunken", [(40, 9), (50, 1)]),
+    "trees_pillar": trees("orogeny:trees_pillar", [(10, 9), (14, 1)]),
+})
+# Sunken forest walls: grey rock streaked with moss and andesite (the floor is mossy jungle ground).
+SUNKEN_ROCK = {"type": "minecraft:sequence", "sequence": [
+    cond(noise("surface", 0.35), block("minecraft:moss_block")),
+    cond(noise("surface", -1e9, -0.3), block("minecraft:andesite")),
+    block("minecraft:stone")]}
+biome("sunken_forest", id=111, base="jungle", temp=0.95, downfall=0.95,
+      colors={"grass_color": "#3fa52a", "foliage_color": "#2a9a18"},
+      veg=["orogeny:trees_sunken", "minecraft:patch_grass_jungle", "minecraft:vines", "minecraft:patch_melon_sparse",
+           "orogeny:patch_moss_carpet", "minecraft:flower_warm"],
+      top={"type": "minecraft:sequence", "sequence": [
+          cond(STEEP, SUNKEN_ROCK), cond(noise("surface", 0.25), block("minecraft:moss_block"))]},
+      under={"type": "minecraft:sequence", "sequence": [cond(STEEP, SUNKEN_ROCK)]}, top_wet=True,
+      no_tags=["has_structure/jungle_temple"])
+# Pillar forest: pale grey quartz-sandstone pillars streaked with white (calcite) and diorite; moss on the ground.
+PILLAR_ROCK = {"type": "minecraft:sequence", "sequence": [
+    cond(noise("surface", 0.3), block("minecraft:calcite")),
+    cond(noise("surface", -1e9, -0.25), block("minecraft:diorite")),
+    block("minecraft:stone")]}
+biome("pillar_forest", id=112, base="jungle", temp=0.9, downfall=0.85,
+      colors={"grass_color": "#79c05a", "foliage_color": "#4caf2e"},
+      veg=["orogeny:trees_pillar", "minecraft:bamboo_light", "minecraft:flower_cherry", "minecraft:patch_grass_jungle",
+           "minecraft:vines", "minecraft:flower_warm"],
+      top={"type": "minecraft:sequence", "sequence": [
+          cond(STEEP, PILLAR_ROCK), cond(noise("surface", 0.35), block("minecraft:moss_block"))]},
+      under={"type": "minecraft:sequence", "sequence": [cond(STEEP, PILLAR_ROCK)]}, top_wet=True,
+      no_tags=["has_structure/jungle_temple"])
+
 
 # ---- v1.5 part one: cave biomes (set by the biome source below the cave layer's start depth; pipeline/CaveBiomes) ----
 # Andesite, diorite, granite and tuff caves: vanilla's dripstone caves (cave mob spawns, mineshaft, trial chamber and

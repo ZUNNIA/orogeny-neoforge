@@ -54,6 +54,12 @@ public final class RegionalBiomes {
     public static final short LAVENDER_FIELDS = 101, DESERT_SUPERBLOOM = 102, ALPINE_MEADOW = 103, ORCHID_SWAMP = 104;
     public static final short RAINBOW_MOUNTAINS = 105, TRAVERTINE_TERRACES = 106, SOUTHERN_UPLANDS = 107;
     public static final short HIGHLANDS = 109, ISLE_OF_SKYE = 110;
+    /**
+     * Tropical landform biomes (Dec 19, after Calvin's references): the sunken forest, a jungle on the flat floor of a
+     * sheer-walled gorge (set by the tile's canyon pass, {@link AridLandforms#sunkenForest}), and the pillar forest,
+     * a crowd of tall rock pillars with trees on top ({@link PillarForest}).
+     */
+    public static final short SUNKEN_FOREST = 111, PILLAR_FOREST = 112;
 
     /** Id → biome name in the {@code terra} namespace, for the biome source and the explorer. */
     public static final Map<Short, String> NAMES = new LinkedHashMap<>();
@@ -72,6 +78,8 @@ public final class RegionalBiomes {
         for (int k = 0; k < c.length; k++) NAMES.put((short) (JACARANDA_GROVE + k), c[k]);
         NAMES.put(HIGHLANDS, "highlands");
         NAMES.put(ISLE_OF_SKYE, "isle_of_skye");
+        NAMES.put(SUNKEN_FOREST, "sunken_forest");
+        NAMES.put(PILLAR_FOREST, "pillar_forest");
     }
 
     /** One pixel's terrain and climate, filled by the classifier. */

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### New tropical biomes
+- **Sunken forest**: in hot, wet country, some rivers in deep valleys run through a gorge with sheer rock walls (grey stone streaked with moss) and a broad, flat floor under a tall, crowded jungle of giant jungle trees, bushes, vines and melons. Tributaries spill over the walls as waterfalls where they meet it.
+- **Pillar forest**: a crowd of tall, slender rock pillars (pale grey, streaked white), 25-65 blocks tall, in clumps with open valleys between, trees growing on their flat tops; jungle trees, blossoming cherries and bamboo on the valley floors, and rivers winding between the pillars.
+- Both are about as rare as the jacaranda grove: each takes about a fifth to a quarter of hot, wet land (the sunken forest only where the valleys are deep enough).
+
 ### Lakes
 - A lake no longer splits into two water levels with standing walls of water between them. Rivers and lakes are worked out in overlapping regions; where one region's view cut off a big basin, it saw only a small lake in a pit inside it, 70 m (7 blocks) lower, and that view was used for the pit. Now the fullest whole view of a lake is used, so the whole lake shares one level.
 - Within one region, a lake grown round a smaller one inside it now takes one level with it too.

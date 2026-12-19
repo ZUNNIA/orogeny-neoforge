@@ -126,6 +126,8 @@ public final class BiomePalette {
         put(107, "Southern Uplands", 0x72B448);
         put(109, "Highlands", 0x8A7A5A);
         put(110, "Isle of Skye", 0x3A4A44);
+        put(111, "Sunken Forest", 0x1F7A3A);
+        put(112, "Pillar Forest", 0x9AA88C);
         put(133, "Mushroom Fields", 0xA070B0);
         // Shores
         put(130, "Beach", 0xF5E08A);
