@@ -195,6 +195,8 @@ public final class OceanFeatures {
     private final FastNoiseLite reefZone, reefPatch, bankZone, bankLevel, shoals, coastFine;
     private final FastNoiseLite canyonZone, canyonNoise, tributaryNoise, fanNoise, meander;
     private final FastNoiseLite shelfZone, currentDir, sandWaves, drowned, saltLumps;
+    /** Sand waves' four directions are turned this far (radians) from the world axes ({@link #sandWaveCrest}). */
+    private final double sandWaveTurn;
     private final FastNoiseLite islandCoast, islandCoastWarpX, islandCoastWarpZ;
     private final FastNoiseLite troughNoise, troughZone;
     private final FastNoiseLite strandZone, strandPatch, strandRough, skerries, skerryCluster;
@@ -223,6 +225,7 @@ public final class OceanFeatures {
         shelfZone = noise(s + 121, 1f / 120f);
         currentDir = single(s + 122);
         sandWaves = single(s + 123);
+        sandWaveTurn = Math.PI / 4 * (0.15 + 0.7 * unit(mix(seed ^ 0x5A4D_3A7EL)));   // 7-38 degrees off the axes
         drowned = single(s + 124);
         saltLumps = noise(s + 125, 1f);
         fanNoise = single(s + 118);
@@ -848,10 +851,7 @@ public final class OceanFeatures {
         double sw = smoothstep(SAND_WAVE_ZONE, SAND_WAVE_ZONE + 0.2, shelfZone.GetNoise(kx, kz)) * band;
         if (sw > 0) {
             double current = currentDir.GetNoise(kx / 400f, kz / 400f) * Math.PI * 2;
-            double n = orientedNoise(sandWaves, kx, kz, current + Math.PI / 2, SAND_WAVE_KM, 7, 0.25);
-            // Sharp crests, broad troughs.
-            double crest = 1 - 2 * Math.abs(n);
-            out += SAND_WAVE_M * crest * sw;
+            out += SAND_WAVE_M * sandWaveCrest(kx, kz, current + Math.PI / 2) * sw;
             if (sw > 0.6) ctx.tag = TAG_SAND_WAVES;
         }
 
@@ -903,6 +903,45 @@ public final class OceanFeatures {
             }
         }
         return out;
+    }
+
+    /** Sand waves: crest length before a crest fades or forks (km), and how far crests wander sideways (km). */
+    private static final double SAND_WAVE_ALONG_KM = 6, SAND_WAVE_WANDER_KM = 0.22;
+
+    /**
+     * Sand wave relief (-1 trough .. 1 crest) at (kx, kz) km, for crests running along {@code dir} (radians).
+     *
+     * <p>Dec 18 (Calvin: "a weird pattern on the sea floor that doesn't look natural at all"): the crests used to be the
+     * zero lines of a stretched noise, which wander into blobs, loops and squiggles, and the stretch came from four
+     * fixed directions along the world axes, so wherever the current ran near east-west the bands lay dead straight
+     * along X. Now each direction carries a regular wave train (crests {@link #SAND_WAVE_KM} apart, meandering a
+     * little, with crests that fade and fork over a few km as on real sand-wave fields), and the four directions are
+     * turned by an angle drawn from the seed, so no direction lines up with the world's axes. Blended as before by
+     * how close each direction is to {@code dir}, which keeps it seamless; where the current turns between two
+     * directions the trains cross, as two sets of real sand waves do.
+     */
+    private double sandWaveCrest(float kx, float kz, double dir) {
+        double sum = 0, wsq = 0;
+        for (int k = 0; k < 4; k++) {
+            double theta = sandWaveTurn + k * Math.PI / 4;
+            double w = Math.cos(2 * (dir - theta));
+            if (w <= 0) continue;
+            w = Math.pow(w, 8);   // one train dominates; two only cross near the turn between directions
+            if (w < 1e-4) continue;
+            float ca = (float) Math.cos(theta), sa = (float) Math.sin(theta);
+            float u = ca * kx + sa * kz, v = -sa * kx + ca * kz;              // along and across the crests
+            double wander = SAND_WAVE_WANDER_KM * meander.GetNoise(u / 4f + 71 * k, v / 4f);
+            // Slow phase drift along a crest: where it reaches half a wave, crests end or fork (dislocations).
+            double drift = 0.6 * sandWaves.GetNoise((float) (u / SAND_WAVE_ALONG_KM) + 57 * k, (float) (v / 2.5) - 23 * k);
+            double wave = Math.cos(2 * Math.PI * ((v + wander) / SAND_WAVE_KM + drift));
+            // Crest height varies along the field (a few low, a few tall).
+            double amp = 0.65 + 0.35 * sandWaves.GetNoise((float) (u / 3.0) - 131 * k, (float) (v / 3.0) + 17 * k);
+            sum += w * wave * amp;
+            wsq += w * w;
+        }
+        double s = Math.max(-1, Math.min(1, sum / Math.sqrt(Math.max(wsq, 1e-9))));
+        // Sharp crests, broad troughs.
+        return 2 * Math.pow((s + 1) / 2, 1.8) - 1;
     }
 
     /**
