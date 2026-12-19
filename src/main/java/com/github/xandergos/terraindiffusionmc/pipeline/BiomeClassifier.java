@@ -33,17 +33,20 @@ public final class BiomeClassifier {
     /**
      * Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse).
      * Was 26, then 18.2, then 20.15. Dec 18 (Calvin's targets: tropical 12, arid 12, temperate 39, continental 30, polar
-     * 7 % of zonal land): 21.5, estimated from the earlier calibrations (about 2.5 points of tropical land per degree);
-     * not yet measured.
+     * 7 % of zonal land): 21.5, measured on seed 15038427835418026303's coarse climate: tropical 12.2 %.
      */
     public static final float TROPICAL_C = 21.5f;
-    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12, then 5.6, then 8.0; 9.6 (Dec 18, estimated). */
-    static final float TEMPERATE_C = 9.6f;
+    /**
+     * Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12, then 5.6, then 8.0; 8.6
+     * (Dec 18, measured on seed 15038427835418026303's coarse climate: continental 29.9 %).
+     */
+    static final float TEMPERATE_C = 8.6f;
     /**
      * Treeless land drier than either of these (tree moisture, precipitation mm) is dry grassland (an arid biome) rather
-     * than plains. Was 0.35 and 350; narrowed Dec 18 (estimated) to bring arid land from about 14.4 to 12 %.
+     * than plains. Dec 18: narrowing these hardly moves the arid share (most dry grassland gets under 200 mm of rain a
+     * year: cold desert), so they stay at 0.35 and 350.
      */
-    static final float DRY_GRASS_TREE_M = 0.30f, DRY_GRASS_PRECIP_MM = 310f;
+    static final float DRY_GRASS_TREE_M = 0.35f, DRY_GRASS_PRECIP_MM = 350f;
     /** Tropical sparse-tree land drier than this (effective tree moisture) is savanna rather than jungle. */
     static final float TROPICAL_SAVANNA_M = 0.25f;
 

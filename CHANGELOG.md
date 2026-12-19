@@ -16,7 +16,7 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 - Yosemite is much larger and follows the land: from each valley deep and steep enough to start one, it spreads up to about 5 km along the rivers and streams around it (thinning out over the last 2 km), covering each valley up its walls, with a ragged, irregular border instead of a smooth round edge.
 
 ### Biomes
-- Climate groups retuned toward about 12% tropical, 12% arid, 39% temperate, 30% continental and 7% polar land (from 15, 15, 35, 28, 7). Tropical biomes start at a mean of about 21.5 °C (was 20), temperate forest gives way to taiga below about 9.6 °C (was 8), and the wetter edge of dry grassland is plains. Land between 20 °C and the tropics is temperate woodland, with savanna only where trees are really sparse.
+- Climate groups retuned toward about 12% tropical, 12% arid, 39% temperate, 30% continental and 7% polar land (from 15, 15, 35, 28, 7; measured on a fresh world: 12, 15.5, 36, 30, 6.5). Tropical biomes start at a mean of about 21.5 °C (was 20), temperate forest gives way to taiga below about 8.6 °C (was 8), and land between 20 °C and the tropics is temperate woodland, with savanna only where trees are really sparse.
 
 ### Lakes
 - Lakes can be much larger: up to about 22 km² (several kilometres across), ten times the old limit. Big basins that used to stay dry, or held only a small lake at the bottom, now fill. New setting `rivers.lake_max_area` (native pixels of 30 m; default 25000, was fixed at 2500).
