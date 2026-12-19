@@ -17,7 +17,10 @@ Icebergs already cut in an existing world stay cut; delete those chunks to regen
 
 ### Lakes
 - Lakes can be much larger: up to about 22 km² (several kilometres across), ten times the old limit. Big basins that used to stay dry, or held only a small lake at the bottom, now fill. New setting `rivers.lake_max_area` (native pixels of 30 m; default 25000, was fixed at 2500).
-- Lakes follow the landscape, as on Earth: common where ice-age glaciers scoured the ground (cold climates, and high mountains anywhere), rare in warmer river-cut hills, where most basins now drain through an outlet the river cuts through the rim. Long, branching basins (valleys the terrain happened to dam) are the likeliest to drain; deep round basins keep their lakes more often. In a test on terrain from a real world, warm hills went from 10% of the land under lakes to under 1%, while cold hills kept their lake district. Setting `rivers.realistic_lakes` (default true; false fills every basin as before).
+- Lakes follow the landscape, as on Earth:
+  - Water balance first: a basin keeps a full lake only if the water its catchment sheds (rain less what land and plants evaporate) is more than the lake would evaporate. Otherwise it is a closed basin with no river leaving it: a smaller terminal lake sized to that balance (like the Great Salt Lake), or, in desert, a dry playa that becomes salt flats.
+  - Basins that overflow keep their lakes where ice-age glaciers scoured the ground (cold climates, high mountains), and less often elsewhere; wetter climates keep more of them. Long, branching basins (valleys the terrain happened to dam) are the likeliest to drain, through an outlet the river cuts through the rim; deep round basins keep their lakes more often.
+  - In a test on terrain from a real world: warm semi-arid hills went from 10% of the land under lakes to about 3% (a few terminal lakes in closed basins), while cold, wet hills kept their lake district (4%). Setting `rivers.realistic_lakes` (default true; false fills every basin as before).
 - A big lake reaching across several hydrology regions is now judged whole on the full area each region computes, so it keeps one level and isn't cut off where regions meet.
 
 ### Aspens

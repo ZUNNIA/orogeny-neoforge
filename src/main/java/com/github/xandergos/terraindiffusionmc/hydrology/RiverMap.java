@@ -289,9 +289,25 @@ public final class RiverMap {
             if (!added) break;
             net = DrainageNetwork.compute(routing, runoff, H, W, 0f, true, sinks, i0, j0, guide);
         }
-        // --- outlets cut through the rims of basins that wouldn't hold a lake in such a landscape (Dec 18)
-        if (p.realisticLakes && breachBasins(net, routing, elev, climate, H, W, i0, j0, p, seen, stack, members)) {
-            net = DrainageNetwork.compute(routing, runoff, H, W, 0f, true, sinks, i0, j0, guide);
+        // --- which basins hold lakes (Dec 18): closed basins in dry country become sinks with a terminal lake (or a dry
+        // playa); outlets are cut through the rims of overflowing basins that wouldn't hold a lake in such a landscape
+        int[] sinkCap = null;   // per sink: its lake's largest area (pixels), or -1 for lakeMaxArea
+        if (p.realisticLakes) {
+            java.util.List<float[]> closed = new java.util.ArrayList<>();
+            boolean changed = breachBasins(net, routing, elev, climate, H, W, i0, j0, p, seen, stack, members, closed);
+            if (!closed.isEmpty()) {
+                if (sinks == null) { sinks = new boolean[n]; spill = new float[n]; }
+                sinkCap = new int[n];
+                java.util.Arrays.fill(sinkCap, -1);
+                for (float[] c : closed) {
+                    int pit = (int) c[0];
+                    sinks[pit] = true;
+                    spill[pit] = c[1];
+                    sinkCap[pit] = (int) c[2];
+                }
+                changed = true;
+            }
+            if (changed) net = DrainageNetwork.compute(routing, runoff, H, W, 0f, true, sinks, i0, j0, guide);
         }
         float[] q = net.limitedDischarge(runoff, p.flowSteps);
         byte[] out = new byte[n];
@@ -303,7 +319,9 @@ public final class RiverMap {
         if (sinks != null) {
             for (int s = 0; s < n; s++) {
                 if (!sinks[s]) continue;
-                int count = basinLake(routing, elev, s, p.lakeMaxArea, spill[s] - BASIN_FREEBOARD, H, W, lake, members);
+                int area = sinkCap != null && sinkCap[s] >= 0 ? sinkCap[s] : p.lakeMaxArea;
+                if (area <= 0) continue;   // a closed basin too dry for any lake: its streams just end
+                int count = basinLake(routing, elev, s, area, spill[s] - BASIN_FREEBOARD, H, W, lake, members);
                 float level = 0f;
                 for (int k = 0; k < count; k++) level = Math.max(level, routing[members[k]]);
                 for (int k = 0; k < count; k++) { lake[members[k]] = true; net.filled[members[k]] = level; }
@@ -745,15 +763,49 @@ public final class RiverMap {
     static final float GLACIAL_T_FULL = 5f, GLACIAL_T_NONE = 11f;
     /** Mean elevation (m) above which mountains count as glaciated (fully above the second): cirques and tarns. */
     static final float GLACIAL_ELEV_NONE = 1300f, GLACIAL_ELEV_FULL = 2300f;
-    /** Chance a basin keeps its lake: glaciated ground; unglaciated round basins; unglaciated valley-shaped ones. */
-    static final float KEEP_GLACIAL = 0.9f, KEEP_ROUND = 0.3f, KEEP_VALLEY = 0.06f;
+    /**
+     * Chance an overflowing basin keeps its lake, from dry (humidity 0) to very wet (humidity 1; see {@link #humidity}):
+     * glaciated ground; unglaciated round basins; unglaciated valley-shaped ones.
+     */
+    static final float KEEP_GLACIAL_DRY = 0.75f, KEEP_GLACIAL_WET = 0.95f;
+    static final float KEEP_ROUND_DRY = 0.12f, KEEP_ROUND_WET = 0.5f, KEEP_VALLEY_DRY = 0.02f, KEEP_VALLEY_WET = 0.15f;
+    /** A closed basin too dry for a lake of at least the minimum size keeps a dry playa over this share of its floor, if desert. */
+    static final float PLAYA_SHARE = 0.35f;
+
+    /** Potential evapotranspiration (mm a year) at mean temperature t: about 450 mm at 0 C, 900 at 10 C, 1350 at 20 C. */
+    static float pet(float t) {
+        return Math.max(250f, 450f + 45f * t);
+    }
+
+    /** Evaporation from open water (mm a year): a little more than from land. */
+    static float lakeEvaporation(float t) {
+        return 1.1f * pet(t);
+    }
+
+    /**
+     * Runoff (mm a year) from land with precipitation p and potential evapotranspiration pet: Fu's form of the Budyko
+     * curve (w = 2.6, about the global mean). About a third of the rain at p = pet, a few percent in semi-arid land.
+     */
+    static float runoffDepth(float p, float pet) {
+        if (p <= 1f) return 0f;
+        double phi = pet / p, w = 2.6;
+        double et = p * (1 + phi - Math.pow(1 + Math.pow(phi, w), 1 / w));
+        return (float) Math.max(0, p - et);
+    }
+
+    /** Humidity (0..1) from the aridity ratio p / pet: 0 in semi-arid land (0.6) and drier, 1 in very wet land (2). */
+    static float humidity(float p, float t) {
+        return smooth(0.6f, 2.0f, p / pet(t));
+    }
     /** Deepest outlet a river cuts through a basin's rim (m); deeper basins keep a lake, lowered by this much. */
     static final float BREACH_MAX_M = 40f;
     /** Extra depth (m) a river cuts through the rim of a valley-shaped basin: a dammed valley is drained down to its floor. */
     static final float BREACH_VALLEY_EXTRA_M = 110f;
 
     /**
-     * Decides which would-be lakes stay and drains the rest (Dec 18; Calvin's explorer view: about 5% of hilly,
+     * Decides which would-be lakes stay and drains the rest, and closes the basins too dry to overflow (Dec 18; first a
+     * water balance: see the comment in the loop; a closed basin is returned in {@code closed} as {pit, rim level,
+     * lake area cap}). Calvin's explorer view had about 5% of hilly,
      * river-cut land under lakes, many of them flooded valleys with branching arms). On Earth, lakes crowd the ground
      * that ice-age glaciers scoured (cold climates and high mountains: a lake district) and are rare in river-cut country,
      * where rivers wear through whatever would pond them; the AI terrain has closed hollows everywhere, which every one
@@ -774,28 +826,51 @@ public final class RiverMap {
      * @return whether any basin was drained (the network must be computed again)
      */
     private static boolean breachBasins(DrainageNetwork net, float[] routing, float[] elev, float[] climate, int H, int W,
-                                        int i0, int j0, Params p, boolean[] seen, int[] stack, int[] members) {
+                                        int i0, int j0, Params p, boolean[] seen, int[] stack, int[] members,
+                                        java.util.List<float[]> closed) {
         int n = H * W;
         java.util.Arrays.fill(seen, false);
         boolean any = false;
         boolean[] inComp = new boolean[n];
+        // Water reaching each pixel in a year (mm x pixels): the runoff of everything upstream of it.
+        float[] wet = new float[n];
+        for (int i = 0; i < n; i++) {
+            float t = climate != null ? climate[i] : 10f, pr = climate != null ? Math.max(0f, climate[2 * n + i]) : 800f;
+            wet[i] = runoffDepth(pr, pet(t));
+        }
+        float[] inflowAcc = net.limitedDischarge(wet, p.flowSteps);
         for (int s = 0; s < n; s++) {
             if (seen[s] || !net.inDepression[s] || elev[s] <= 0f) continue;
             int count = collectDepression(net, elev, s, H, W, seen, stack, members);
-            float maxDepth = 0f, meanElev = 0f, meanT = 0f, level = -Float.MAX_VALUE;
+            float maxDepth = 0f, meanElev = 0f, meanT = 0f, meanP = 0f, level = -Float.MAX_VALUE, inflow = 0f;
             int pit = members[0];
             for (int k = 0; k < count; k++) {
                 int i = members[k];
                 maxDepth = Math.max(maxDepth, net.filled[i] - routing[i]);
                 meanElev += elev[i];
                 meanT += climate != null ? climate[i] : 10f;
+                meanP += climate != null ? Math.max(0f, climate[2 * n + i]) : 800f;
                 level = Math.max(level, net.filled[i]);
+                inflow = Math.max(inflow, inflowAcc[i]);   // the basin's outflow pixel gathers all of it
                 if (routing[i] < routing[pit] || (routing[i] == routing[pit] && i < pit)) pit = i;
             }
             meanElev /= count;
             meanT /= count;
+            meanP /= count;
             int minArea = meanElev > 1200f ? Math.max(30, p.lakeMinArea / 4) : p.lakeMinArea;
             if (count < minArea || count > p.lakeMaxArea || maxDepth < p.lakeMinDepth) continue;   // not a lake anyway
+            // Water balance: the lake that the inflow can keep against evaporation (net of the rain on it). If that is
+            // smaller than the basin, the basin never overflows: a closed basin with a terminal lake of that size (the
+            // Great Salt Lake), or in a desert a dry playa (salt flats) on its floor; no river leaves it.
+            float netLoss = Math.max(50f, lakeEvaporation(meanT) - meanP);
+            float sustained = inflow / netLoss;
+            float hum = humidity(meanP, meanT);
+            if (sustained < count) {
+                int cap = (int) sustained;
+                if (cap < minArea) cap = meanP / pet(meanT) < 0.5f ? (int) (PLAYA_SHARE * count) : 0;
+                closed.add(new float[]{pit, level, cap});
+                continue;
+            }
             // Shape: compactness 4 pi A / P^2 (1 for a disc, ~0.1 for a branching valley).
             for (int k = 0; k < count; k++) inComp[members[k]] = true;
             int perim = 0;
@@ -811,7 +886,11 @@ public final class RiverMap {
             float valley = 1f - smooth(0.12f, 0.4f, compact);
             float glacial = Math.max(1f - smooth(GLACIAL_T_FULL, GLACIAL_T_NONE, meanT),
                     smooth(GLACIAL_ELEV_NONE, GLACIAL_ELEV_FULL, meanElev));
-            float keep = glacial * KEEP_GLACIAL + (1f - glacial) * (KEEP_ROUND * (1f - valley) + KEEP_VALLEY * valley);
+            // Wetter land keeps more of its lakes (Dec 18): more water to fill them, less evaporation, less time dry.
+            float kGlacial = KEEP_GLACIAL_DRY + (KEEP_GLACIAL_WET - KEEP_GLACIAL_DRY) * hum;
+            float kRound = KEEP_ROUND_DRY + (KEEP_ROUND_WET - KEEP_ROUND_DRY) * hum;
+            float kValley = KEEP_VALLEY_DRY + (KEEP_VALLEY_WET - KEEP_VALLEY_DRY) * hum;
+            float keep = glacial * kGlacial + (1f - glacial) * (kRound * (1f - valley) + kValley * valley);
             // Deep round basins (rifts, craters, kettles) keep their lakes more often; a deep valley the terrain happened
             // to dam does not count (Dec 18: those were the big lakes left in warm hills).
             keep += (1f - keep) * 0.6f * smooth(60f, 160f, maxDepth) * (1f - valley);
