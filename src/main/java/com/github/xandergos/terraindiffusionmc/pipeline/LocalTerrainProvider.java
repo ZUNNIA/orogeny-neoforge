@@ -1367,7 +1367,8 @@ public final class LocalTerrainProvider {
             // Tropical landform biomes (Dec 19): sunken forests (dry chasms away from water), then the pillar forests.
             if (full && tropic && TerrainDiffusionConfig.showpieces() && TerrainDiffusionConfig.riversEnabled()
                     && SunkenForest.mayApply(i1, j1, H, W, mpb)) {
-                SunkenForest.apply(elev, biomes, (bi, bj) -> worldProbe(bi, bj, scale), this::riverNear, i1, j1, H, W, scale);
+                SunkenForest.apply(elev, biomes, (bi, bj) -> worldProbe(bi, bj, scale),
+                        (a, b, px, big) -> riverNear(a, b, px, big ? RiverMap.RIVER : RiverMap.STREAM), i1, j1, H, W, scale);
             }
             if (full && tropic && TerrainDiffusionConfig.showpieces() && PillarForest.mayApply(i1, j1, H, W, mpb)) {
                 PillarForest.apply(elev, biomes, field, TerrainDiffusionConfig.riversEnabled() ? this::riverNear : null,
@@ -1683,6 +1684,11 @@ public final class LocalTerrainProvider {
     }
 
     private boolean riverNear(float i, float j, float px) {
+        return riverNear(i, j, px, RiverMap.STREAM);
+    }
+
+    /** As above, counting only hydrology classes from {@code minCls} up (lakes are above every channel). */
+    private boolean riverNear(float i, float j, float px, byte minCls) {
         RiverService svc = rivers();
         RiverService.Source source = (a, b, c, d) -> pipeline.get(a, b, c, d, true);
         int r = (int) Math.ceil(px);
@@ -1692,7 +1698,7 @@ public final class LocalTerrainProvider {
                 if ((a + 0.5f - i) * (a + 0.5f - i) + (b + 0.5f - j) * (b + 0.5f - j) > px * px) continue;
                 RiverService.Region reg = svc.regionOfPixel(a, b, source);
                 int k = reg.index(a, b);
-                if (k >= 0 && reg.cls[k] >= RiverMap.STREAM) return true;
+                if (k >= 0 && reg.cls[k] >= minCls) return true;
             }
         }
         return false;
