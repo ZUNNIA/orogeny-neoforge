@@ -11,7 +11,7 @@ package com.github.xandergos.terraindiffusionmc.pipeline;
  * {@code depth} under the model's smooth ground at the chasm's middle. Only lowers. Sizes are in blocks, as at scale 6
  * (like the dunes and the pillar forest). Every test is made on the chasm's own data, so tiles agree.
  *
- * <p>About as common as the jacaranda grove: zones over about 45% of hot, wet land, chasms over about 5.5% of it
+ * <p>About as common as the jacaranda grove: chasms over about 5.5% of hot, wet land
  * where no water is in the way (measured on ideal ground, Dec 19).
  */
 public final class SunkenForest {
