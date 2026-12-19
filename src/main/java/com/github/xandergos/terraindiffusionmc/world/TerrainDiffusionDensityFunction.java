@@ -308,11 +308,18 @@ public class TerrainDiffusionDensityFunction implements DensityFunction {
                         if (sill && blockY < t && blockY <= com.github.xandergos.terraindiffusionmc.pipeline.CoastBand.SILL_TOP && v < 0.5f) v = 0.5f;
                         if (blockY >= sealFrom && blockY < t && v < 0.5f) v = 0.5f;
                         if (guarded && blockY < t) v = StructureGuards.apply(colGuards, blockX, blockY, blockZ, v);
+                        // The bedrock floor stays whole (Dec 19): caves reaching the bottom of the world cut holes
+                        // through it, which the deep caves' lava filled (Calvin, X 24188 Y -97 Z -23289, seen from
+                        // below the world).
+                        if (blockY <= CAVE_FLOOR_Y && blockY < t && v < 0.5f) v = 0.5f;
                         buffer.set(index++, v);
                     }
                 }
             }
         }
+
+        /** Highest Y kept solid at the bottom of the world: the bedrock floor (Y -64 to -60) and one block over it. */
+        private static final int CAVE_FLOOR_Y = -59;
 
         /** How deep (blocks) the rock under a crater or lava lake stays solid, and how far round it that holds in full / fades out. */
         private static final float VOLCANO_SEAL = 40f, VOLCANO_SEAL_FULL = 8f, VOLCANO_SEAL_FADE = 16f;

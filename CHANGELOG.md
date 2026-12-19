@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Caves
+- The bedrock floor stays whole: caves reaching the bottom of the world cut holes through it, filled with the deep caves' lava. Caves now stop a block over the bedrock.
 - Caves under land are dry again below sea level. Since the move to Minecraft 26.4, the game filled the open space of Orogeny's caves from its own water table, which puts sea water into everything below Y 62, and only ravines and other carved caves were kept dry, so nearly every cave under the ground was flooded, and so was any cave opening or pit on low land. Caves under and right beside the sea stay flooded as before.
 
 ### New tropical biomes
