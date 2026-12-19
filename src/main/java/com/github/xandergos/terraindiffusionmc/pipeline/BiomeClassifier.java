@@ -30,10 +30,20 @@ public final class BiomeClassifier {
     private static final FastNoiseLite EDGE_TEMP = BiomePatches.fbm(8111, 1f / 5000f, 6, 0.55f);
     private static final FastNoiseLite EDGE_RAIN = BiomePatches.fbm(8222, 1f / 5000f, 6, 0.55f);
     private static final float EDGE_TEMP_C = 0.9f, EDGE_RAIN_SHARE = 0.18f;
-    /** Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse). Was 26, then 18.2. */
-    public static final float TROPICAL_C = 20.15f;
-    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12, then 5.6. */
-    static final float TEMPERATE_C = 8.0f;
+    /**
+     * Mean annual temperature (deg C) from which land is tropical (jungle family, or savanna where trees are sparse).
+     * Was 26, then 18.2, then 20.15. Dec 18 (Calvin's targets: tropical 12, arid 12, temperate 39, continental 30, polar
+     * 7 % of zonal land): 21.5, estimated from the earlier calibrations (about 2.5 points of tropical land per degree);
+     * not yet measured.
+     */
+    public static final float TROPICAL_C = 21.5f;
+    /** Mean annual temperature (deg C) from which forest is temperate rather than taiga. Was 12, then 5.6, then 8.0; 9.6 (Dec 18, estimated). */
+    static final float TEMPERATE_C = 9.6f;
+    /**
+     * Treeless land drier than either of these (tree moisture, precipitation mm) is dry grassland (an arid biome) rather
+     * than plains. Was 0.35 and 350; narrowed Dec 18 (estimated) to bring arid land from about 14.4 to 12 %.
+     */
+    static final float DRY_GRASS_TREE_M = 0.30f, DRY_GRASS_PRECIP_MM = 310f;
     /** Tropical sparse-tree land drier than this (effective tree moisture) is savanna rather than jungle. */
     static final float TROPICAL_SAVANNA_M = 0.25f;
 
@@ -244,10 +254,10 @@ public final class BiomeClassifier {
                 boolean mountains = altM > 2500f + 120f * heightJitter;
                 boolean lowland   = altM < 200f + 130f * heightJitter;
                 boolean frozen    = temp < -5f;
-                // Climate-group shares (Dec 15, Calvin's targets, retuned the same evening: tropical 15, arid 15,
-                // temperate 35, continental 28, polar 7 % of zonal land, savanna counted as arid; measured 15.0, 14.4,
-                // 35.4, 28.0, 7.1 on seed 6769420's coarse climate): tropical from TROPICAL_C, temperate from TEMPERATE_C.
-                // With TROPICAL_C just over 20, "warm" is a sliver and everything from TROPICAL_C up is "hot" (tropical).
+                // Climate-group shares (Calvin's targets; Dec 15 measured 15.0, 14.4, 35.4, 28.0, 7.1 on seed 6769420's
+                // coarse climate for tropical 15, arid 15, temperate 35, continental 28, polar 7; Dec 18 retargeted to
+                // 12, 12, 39, 30, 7, thresholds estimated): tropical from TROPICAL_C, temperate from TEMPERATE_C. Land
+                // from 20 C up to TROPICAL_C is "warm": temperate woodland and swamp, savanna where trees are sparse.
                 boolean hot       = temp >= TROPICAL_C;
                 boolean cold      = temp >= -5f && temp < 5f;
                 boolean cool      = temp >= 5f  && temp < TEMPERATE_C;
@@ -267,7 +277,7 @@ public final class BiomeClassifier {
                         else biome = SNOWY_TAIGA;
                     } else if (treesNone) {
                         if (barren) biome = WINDSWEPT_HILLS;
-                        else if (treeMoisture < 0.35f || precip < 350f) biome = GROVE;
+                        else if (treeMoisture < DRY_GRASS_TREE_M || precip < DRY_GRASS_PRECIP_MM) biome = GROVE;
                         else biome = PLAINS;
                     } else if (treesSparse || treesForest) {
                         biome = TAIGA_SPARSE;
@@ -285,13 +295,15 @@ public final class BiomeClassifier {
                         // Coastal fog deserts (Atacama, Namib): cool but rainless where upwelling chills the coast.
                         else if (upwelling > UPWELLING_DESERT && treeMoisture < 0.08f && temp >= 10f) biome = DESERT;
                         else if (barren && !lowland && (cold || cool || temperate)) biome = GROVE;
-                        else if (treeMoisture < 0.35f || precip < 350f) biome = GROVE;
+                        else if (treeMoisture < DRY_GRASS_TREE_M || precip < DRY_GRASS_PRECIP_MM) biome = GROVE;
                         else biome = PLAINS;
                     } else if (treesSparse || treesForest) {
                         // Tropical land with few trees is savanna, the rest jungle (sparse jungle at its drier edge).
                         if (hot && treesSparse && !slopeMedium && effTreeMoisture < TROPICAL_SAVANNA_M) biome = SAVANNA;
                         else if (hot) biome = JUNGLE;
-                        else if (warm && treesSparse && !slopeMedium) biome = SAVANNA;
+                        // Below TROPICAL_C the same savanna line as in the tropics, so moving land out of the tropics
+                        // makes temperate woodland, not more savanna (Dec 18).
+                        else if (warm && treesSparse && !slopeMedium && effTreeMoisture < TROPICAL_SAVANNA_M) biome = SAVANNA;
                         else if (warm && treesForest) biome = FOREST_SPARSE;
                         else if (temperate) biome = FOREST_SPARSE;
                         else biome = TAIGA_SPARSE;
