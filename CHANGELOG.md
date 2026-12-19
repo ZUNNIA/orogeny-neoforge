@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Caves
+- Caves under land are dry again below sea level. Since the move to Minecraft 26.4, the game filled the open space of Orogeny's caves from its own water table, which puts sea water into everything below Y 62, and only ravines and other carved caves were kept dry, so nearly every cave under the ground was flooded, and so was any cave opening or pit on low land. Caves under and right beside the sea stay flooded as before.
+
 ### New tropical biomes
 - **Sunken forest**: in hot, wet country, chasms sunk into the ground like roofless caves, from round pits to ovals to long winding gorges (about 25-90 blocks wide, gorges up to ~450 blocks long), with lobed, ragged rims. Sheer walls (grey stone streaked with moss) drop 30-60 blocks from the ground around them to a flat floor under a tall, crowded jungle of giant jungle trees, bushes, vines and melons. No river runs through them: rivers and lakes keep their distance and streams only pass by, so they stay dry.
 - **Pillar forest**: a crowd of tall rock pillars (pale grey, streaked white), 12-32 blocks across and 25-65 blocks tall, in clumps with open valleys between, trees growing on their flat tops; jungle trees, blossoming cherries and bamboo on the valley floors, and rivers winding between the pillars.

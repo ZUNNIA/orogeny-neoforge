@@ -35,6 +35,34 @@ public final class DryCaves {
      */
     public static final ThreadLocal<Integer> BUILDING_SEA_LEVEL = new ThreadLocal<>();
 
+    /**
+     * The chunk this thread is filling (ChunkTerrainBuilder.fillChunk) and its wrapped aquifer once built: {chunk,
+     * wrapped aquifer or null, perf start}. Set and cleared by ChunkTerrainBuilderMixin.
+     */
+    public static final ThreadLocal<Object[]> FILL = new ThreadLocal<>();
+
+    /**
+     * The aquifer to use for {@code inner} while this thread fills one of Orogeny's chunks: the dry-caves wrap (built
+     * once per chunk), else {@code inner}. Dec 19: 26.4's fill takes the substance of the noise caves (the density's
+     * air) straight from the noise chunk's own aquifer in {@code NoiseChunk.prepareColumn}; only the carvers asked
+     * {@code noiseChunk.aquifer()}, so only they were kept dry, and every noise cave below sea level filled with water
+     * (Calvin: "just about every cave underground is flooded"). Both now come here (NoiseChunkMixin).
+     */
+    public static Aquifer aquiferFor(Aquifer inner) {
+        Object[] fill = FILL.get();
+        Integer seaLevel = BUILDING_SEA_LEVEL.get();
+        if (fill == null || seaLevel == null) return inner;
+        if (fill[1] instanceof Aquifer wrapped) return wrapped;
+        try {
+            Aquifer wrapped = wrap((ChunkAccess) fill[0], inner, seaLevel);
+            fill[1] = wrapped;
+            return wrapped;
+        } catch (RuntimeException e) {
+            fill[1] = inner;
+            return inner;   // never let this break chunk generation
+        }
+    }
+
     /** The aquifer to carve this chunk with: the vanilla one, or one that keeps caves under land dry. */
     public static Aquifer wrap(ChunkAccess chunk, Aquifer inner, int seaLevel) {
         byte[] kind = classify(chunk, seaLevel);

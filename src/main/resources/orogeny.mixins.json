@@ -21,6 +21,7 @@
     "MonumentBuildingAccessor",
     "MushroomCowAccessor",
     "NoiseBasedChunkGeneratorMixin",
+    "NoiseChunkMixin",
     "OceanMonumentMixin",
     "RandomSpreadStructurePlacementMixin",
     "StructureMixin",

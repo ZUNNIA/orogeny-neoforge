@@ -22,36 +22,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ChunkTerrainBuilder.class)
 public abstract class ChunkTerrainBuilderMixin {
 
-    /** The chunk being filled and its wrapped aquifer (built once: the aquifer is asked for once per column). */
-    private static final ThreadLocal<Object[]> TERRA$FILL = new ThreadLocal<>();
-
     @Inject(method = "fillChunk", at = @At("HEAD"))
     private void terra$fillStart(ChunkAccess chunk, NoiseChunk noiseChunk, CarvingMask carvingMask, CallbackInfo ci) {
-        TERRA$FILL.set(new Object[]{chunk, null, TerraPerf.start()});
+        DryCaves.FILL.set(new Object[]{chunk, null, TerraPerf.start()});
     }
 
+    /** The carvers' aquifer (the noise caves' comes through NoiseChunkMixin; both are the same wrap). */
     @Redirect(method = "fillChunk",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/NoiseChunk;aquifer()Lnet/minecraft/world/level/levelgen/Aquifer;"))
     private Aquifer terra$dryCaves(NoiseChunk noiseChunk) {
-        Aquifer aquifer = noiseChunk.aquifer();
-        Object[] fill = TERRA$FILL.get();
-        Integer seaLevel = DryCaves.BUILDING_SEA_LEVEL.get();
-        if (fill == null || seaLevel == null) return aquifer;
-        if (fill[1] instanceof Aquifer wrapped) return wrapped;
-        try {
-            Aquifer wrapped = DryCaves.wrap((ChunkAccess) fill[0], aquifer, seaLevel);
-            fill[1] = wrapped;
-            return wrapped;
-        } catch (RuntimeException e) {
-            fill[1] = aquifer;
-            return aquifer;   // never let this break chunk generation
-        }
+        return DryCaves.aquiferFor(noiseChunk.aquifer());
     }
 
     @Inject(method = "fillChunk", at = @At("RETURN"))
     private void terra$fillEnd(ChunkAccess chunk, NoiseChunk noiseChunk, CarvingMask carvingMask, CallbackInfo ci) {
-        Object[] fill = TERRA$FILL.get();
-        TERRA$FILL.remove();
+        Object[] fill = DryCaves.FILL.get();
+        DryCaves.FILL.remove();
         if (fill != null && DryCaves.BUILDING_SEA_LEVEL.get() != null) TerraPerf.end("chunk.fill (density, surface and carvers)", (Long) fill[2]);
     }
 }
