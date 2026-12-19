@@ -39,8 +39,9 @@ import java.util.function.Predicate;
  * Structures pick their spot from the terrain before the mod's lakes and streams are filled in, so an igloo or a
  * village could start on what becomes open water. Any structure whose start lands on (or right beside) inland water
  * is skipped, and land structures whose pieces spread over lakes, streams or the sea are skipped too. Shipwrecks,
- * ocean ruins and ocean monuments are not checked for water, but are thinned out (see {@code oceans.structure_frequency}),
- * since Terra's oceans are much larger than vanilla's. On top of that, every surface structure (vanilla or modded,
+ * ocean ruins, ocean monuments and any other structure that may only start in ocean biomes (such as Dungeons and
+ * Taverns' monument) are not checked for water, but are thinned out (see {@code oceans.structure_frequency}), since
+ * Terra's oceans are much larger than vanilla's. On top of that, every surface structure (vanilla or modded,
  * land or sea) follows the universal site rule in {@link StructureSites}: rarer, and kept off slopes and cliffs.
  */
 @Mixin(Structure.class)
@@ -80,6 +81,7 @@ public abstract class StructureMixin {
 
     /** Structures built on dry land at the surface; ocean, underground and water-loving ones are not checked. */
     private static boolean terra$isLandStructure(Structure s) {
+        if (terra$isSeaStructure(s)) return false;
         StructureType<?> t = s.type();
         if (t == StructureType.DESERT_PYRAMID || t == StructureType.JUNGLE_TEMPLE || t == StructureType.IGLOO
                 || t == StructureType.WOODLAND_MANSION) return true;
@@ -92,6 +94,29 @@ public abstract class StructureMixin {
     private static boolean terra$isOceanStructure(Structure s) {
         StructureType<?> t = s.type();
         return t == StructureType.SHIPWRECK || t == StructureType.OCEAN_RUIN || t == StructureType.OCEAN_MONUMENT;
+    }
+
+    /** Per structure: is it a sea structure? (Structures are registry objects; weak keys let a reload drop old ones.) */
+    private static final java.util.Map<Structure, Boolean> TERRA$SEA = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /**
+     * Vanilla's ocean structures, and any structure (from any mod) that may only start in ocean biomes. Dec 18: Dungeons
+     * and Taverns replaces the ocean monument with a jigsaw structure at the surface-structures step, so it was taken
+     * for a land structure, judged "over water" and dropped everywhere: Calvin's pack had no ocean monuments at all.
+     */
+    private static boolean terra$isSeaStructure(Structure s) {
+        if (terra$isOceanStructure(s)) return true;
+        return TERRA$SEA.computeIfAbsent(s, k -> {
+            try {
+                if (k.biomes().size() == 0) return false;
+                for (Holder<Biome> b : k.biomes()) {
+                    if (!b.is(net.minecraft.tags.BiomeTags.IS_OCEAN)) return false;
+                }
+                return true;
+            } catch (RuntimeException e) {
+                return false;   // tags not bound yet: treat as before
+            }
+        });
     }
 
     /**
@@ -108,7 +133,9 @@ public abstract class StructureMixin {
         h ^= (long) c.x() * 0x9E3779B97F4A7C15L;
         h ^= (long) c.z() * 0xC2B2AE3D27D4EB4FL;
         StructureType<?> t = s.type();
-        long salt = t == StructureType.SHIPWRECK ? 1 : t == StructureType.OCEAN_RUIN ? 2 : 3;
+        // Vanilla's three keep their old salts (so their thinning is unchanged); modded sea structures go by type.
+        long salt = t == StructureType.SHIPWRECK ? 1 : t == StructureType.OCEAN_RUIN ? 2 : t == StructureType.OCEAN_MONUMENT ? 3
+                : 4 + String.valueOf(BuiltInRegistries.STRUCTURE_TYPE.getKey(t)).hashCode();
         h ^= salt * 0x165667B19E3779F9L;
         h = (h ^ (h >>> 33)) * 0xFF51AFD7ED558CCDL;
         h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
@@ -123,7 +150,7 @@ public abstract class StructureMixin {
         if (stub == null || stub.isEmpty()) return;
         if (!(context.biomeSource() instanceof TerrainDiffusionBiomeSource)) return;
         Structure self = (Structure) (Object) this;
-        boolean ocean = terra$isOceanStructure(self);
+        boolean ocean = terra$isSeaStructure(self);
         if (ocean) {
             // Thinned here rather than after generation, so /locate, maps and the actual world all agree.
             if (!terra$keepOceanStructure(self, context)) {
