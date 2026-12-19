@@ -359,6 +359,7 @@ public final class RiverMap {
             }
         }
 
+        unifyLakeLevels(lake, net.filled, routing, elev, H, W, seen, stack, members);
         if (hot != null) {
             dropLakesNearHot(lake, hot, H, W, stack, members);
             dropLakesOnCones(lake, hot, H, W, stack, members);
@@ -927,6 +928,54 @@ public final class RiverMap {
      */
     /** Metres a drained basin's lake stays under the basin's rim. */
     private static final float BASIN_FREEBOARD = 3f;
+
+    /**
+     * One water level per connected body of lake water (Dec 19). Lakes are made one at a time, each with its own flat
+     * level, and a lake can be built round one made before it (a big basin's lake grown round a smaller closed basin's
+     * lake inside it, which it skips): the two touched at levels 70 m apart, an inner lake sunk 7 blocks below the water
+     * all round it behind standing walls of water (Calvin, X 69737 Z 37688). Each such body takes its highest level when
+     * its shore holds that (no land outside it lower), which fills the inner one up to the outer one; otherwise its
+     * lowest, and the pixels whose ground stands above that level are dry.
+     */
+    private static void unifyLakeLevels(boolean[] lake, float[] filled, float[] routing, float[] elev, int H, int W,
+                                        boolean[] seen, int[] stack, int[] members) {
+        java.util.Arrays.fill(seen, false);
+        int n = H * W;
+        for (int s = 0; s < n; s++) {
+            if (!lake[s] || seen[s]) continue;
+            int sp = 0, count = 0;
+            stack[sp++] = s; seen[s] = true;
+            float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+            while (sp > 0) {
+                int i = stack[--sp];
+                members[count++] = i;
+                lo = Math.min(lo, filled[i]); hi = Math.max(hi, filled[i]);
+                int r = i / W, c = i % W;
+                if (r > 0 && lake[i - W] && !seen[i - W]) { seen[i - W] = true; stack[sp++] = i - W; }
+                if (r < H - 1 && lake[i + W] && !seen[i + W]) { seen[i + W] = true; stack[sp++] = i + W; }
+                if (c > 0 && lake[i - 1] && !seen[i - 1]) { seen[i - 1] = true; stack[sp++] = i - 1; }
+                if (c < W - 1 && lake[i + 1] && !seen[i + 1]) { seen[i + 1] = true; stack[sp++] = i + 1; }
+            }
+            if (hi - lo < 0.01f) continue;
+            // Does the shore hold the highest level? (The window's edge counts as holding: the region that owns the lake
+            // judges it whole.)
+            boolean holds = true;
+            for (int k = 0; k < count && holds; k++) {
+                int i = members[k], r = i / W, c = i % W;
+                int[] nb = { r > 0 ? i - W : -1, r < H - 1 ? i + W : -1, c > 0 ? i - 1 : -1, c < W - 1 ? i + 1 : -1 };
+                for (int j : nb) {
+                    if (j < 0 || lake[j]) continue;
+                    if (elev[j] <= 0f || routing[j] < hi) { holds = false; break; }
+                }
+            }
+            float level = holds ? hi : lo;
+            for (int k = 0; k < count; k++) {
+                int i = members[k];
+                if (routing[i] > level) lake[i] = false;   // only when lowering: ground above the water is shore
+                else filled[i] = level;
+            }
+        }
+    }
 
     private static int basinLake(float[] routing, float[] elev, int sink, int area, float maxLevel, int H, int W,
                                  boolean[] lake, int[] members) {

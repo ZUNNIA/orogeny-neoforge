@@ -316,13 +316,22 @@ def grove_trees(feature, above, below=0):
         {"type": "minecraft:heightmap", "heightmap": "OCEAN_FLOOR"}, {"type": "minecraft:biome"}]}
 
 
+# Air on solid ground (Dec 19): MOTION_BLOCKING counts water, so the scattered patches also landed on the surface of
+# lakes and rivers, and moss carpets (which only need a block under them) floated there (Calvin). Not on ice either.
+GROUND_FILTER = {"type": "minecraft:block_predicate_filter", "predicate": {"type": "minecraft:all_of", "predicates": [
+    {"type": "minecraft:matching_block_tag", "tag": "minecraft:air"},
+    {"type": "minecraft:has_sturdy_face", "offset": [0, -1, 0], "direction": "up"},
+    {"type": "minecraft:not", "predicate": {"type": "minecraft:matching_blocks", "offset": [0, -1, 0],
+                                            "blocks": ["minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice"]}}]}}
+
+
 def patch(feature, count, spread=7, chance=None, heightmap="MOTION_BLOCKING"):
     p = []
     if chance:
         p.append({"type": "minecraft:rarity_filter", "chance": chance})
     p += [{"type": "minecraft:in_square"}, {"type": "minecraft:heightmap", "heightmap": heightmap},
           {"type": "minecraft:biome"}, {"type": "minecraft:count", "count": count},
-          {"type": "minecraft:offset", "x": tri(spread), "y": tri(3), "z": tri(spread)}, AIR_FILTER]
+          {"type": "minecraft:offset", "x": tri(spread), "y": tri(3), "z": tri(spread)}, GROUND_FILTER]
     return {"feature": feature, "placement": p}
 
 

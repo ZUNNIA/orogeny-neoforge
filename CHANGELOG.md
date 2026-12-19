@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Lakes
+- A lake no longer splits into two water levels with standing walls of water between them. Rivers and lakes are worked out in overlapping regions; where one region's view cut off a big basin, it saw only a small lake in a pit inside it, 70 m (7 blocks) lower, and that view was used for the pit. Now the fullest whole view of a lake is used, so the whole lake shares one level.
+- Within one region, a lake grown round a smaller one inside it now takes one level with it too.
+
+### Vegetation
+- Moss carpets (and the other scattered tundra, bog, heath, scrub and polar plants) no longer float on lakes and rivers or sit on ice: they are only placed on solid ground.
+
 ### Mesas
 - Badlands mesas are terraced into level benches and cliffs again. The layer heights varied from place to place, so the benches tilted steeply and the terraces became a sawtooth of 45-degree ramps and steps facing back uphill, in nested rings round every hill and hollow. The strata now sit at the same heights everywhere (85-155 m thick, with only a slow, gentle regional dip), so each bench is flat and each layer ends in a cliff.
 - Hoodoos are sized in blocks, like the dunes: at world scale 3 they were 1-block pins a few blocks tall, packed like a bed of nails. Every scale now gets spires 1-2 blocks wide and up to ~14 blocks tall.

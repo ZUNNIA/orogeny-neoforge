@@ -158,6 +158,38 @@ public final class RiverCarver {
      * deepest pixel lies in its square; otherwise a neighbouring region that does; otherwise its own region.
      */
     public static RiverService.Region lakeRegion(Regions regions, int pi, int pj, int regionSize) {
+        RiverService.Region chosen = ownerRegion(regions, pi, pj, regionSize);
+        // The fullest whole view wins (Dec 19). A region whose window cuts off a big basin sees only a smaller lake in a
+        // pit inside it, whole and at a lower level; when that pit is also the big lake's deepest point, it owned the
+        // pixels, and its low inner lake sat 70 m (7 blocks) under the big lake round it, behind walls of standing water
+        // (Calvin, X 69737 Z 37688: regions to the west saw only the inner lake at 4532 m, those to the east the whole
+        // lake at 4606 m). A window can only add enclosing basins, never take water away, so of the regions that see a
+        // whole lake here, the highest level is the truest; equal levels keep the owner chosen above.
+        int ori = Math.floorDiv(pi, regionSize), orj = Math.floorDiv(pj, regionSize);
+        RiverService.Region o = regions.get(ori, orj);
+        int margin = ori * regionSize - o.i0;
+        float have = Float.NEGATIVE_INFINITY;
+        int kc = chosen.index(pi, pj);
+        if (kc >= 0 && chosen.cls[kc] == RiverMap.LAKE && chosen.lakeComplete[chosen.lakeComp[kc]]) have = chosen.surface[kc];
+        RiverService.Region best = null;
+        float bestLevel = have + LEVEL_TOLERANCE_M;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                if (!inWindow(pi, pj, ori + di, orj + dj, regionSize, margin)) continue;
+                RiverService.Region r = regions.get(ori + di, orj + dj);
+                int q = r.index(pi, pj);
+                if (q < 0 || r.cls[q] != RiverMap.LAKE || !r.lakeComplete[r.lakeComp[q]]) continue;
+                if (r.surface[q] > bestLevel) { bestLevel = r.surface[q]; best = r; }
+            }
+        }
+        return best != null ? best : chosen;
+    }
+
+    /** Levels (m) closer than this count as the same lake seen alike (the owner's view is kept). */
+    private static final float LEVEL_TOLERANCE_M = 0.5f;
+
+    /** The region whose view of the lake at native pixel (pi, pj) is used, by ownership (see {@link #lakeRegion}). */
+    private static RiverService.Region ownerRegion(Regions regions, int pi, int pj, int regionSize) {
         int ori = Math.floorDiv(pi, regionSize), orj = Math.floorDiv(pj, regionSize);
         RiverService.Region o = regions.get(ori, orj);
         int k = o.index(pi, pj);
