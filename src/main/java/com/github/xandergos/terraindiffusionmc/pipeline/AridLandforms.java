@@ -590,11 +590,20 @@ public final class AridLandforms {
                 float wx = (j1 + c) * metresPerBlock, wz = (i1 + r) * metresPerBlock;
                 float zone = smoothstep(ERG_ZONE_LEVEL, ERG_ZONE_LEVEL + 0.15f, ERG_ZONE.GetNoise(wx, wz));
                 if (zone <= 0f) continue;
-                // Flat ground only (the smooth ground over ~2 native pixels).
+                // Flat ground only: the smooth ground's spread over a ring 1 and 2 steps of ~2 native pixels out
+                // (Dec 19). It was a central difference, which reads zero on every ridge crest and valley axis (the two
+                // sides cancel), so in hilly desert dunes rose only along those lines as thin fins up to ~10 blocks
+                // tall (Calvin, at a dev world's spawn). The spread is large there, as on any slope.
                 int si = cropI + r, sj = cropJ + c, g = Math.max(2, (int) (60f / metresPerBlock));
-                float sx = (up[si][sj + g] - up[si][sj - g]) / (2f * g * metresPerBlock);
-                float sz = (up[si + g][sj] - up[si - g][sj]) / (2f * g * metresPerBlock);
-                float flat = 1f - smoothstep(0.04f, 0.12f, (float) Math.sqrt(sx * sx + sz * sz));
+                float lo = up[si][sj], hi = lo;
+                for (int ring = 1; ring <= 2; ring++) {
+                    int d = ring * g, dd = (int) (d * 0.7071f);
+                    float[] v = {up[si][sj + d], up[si][sj - d], up[si + d][sj], up[si - d][sj],
+                            up[si + dd][sj + dd], up[si + dd][sj - dd], up[si - dd][sj + dd], up[si - dd][sj - dd]};
+                    for (float x : v) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+                }
+                float spread = (hi - lo) / (4f * g * metresPerBlock);   // a plane's slope; half that on a crest
+                float flat = 1f - smoothstep(0.03f, 0.08f, spread);
                 if (riverDist != null) flat *= awayFromChannel(riverDist[k], 1f, 4f);
                 if (flat <= 0f) continue;
                 // Dune shapes are sized in blocks, not metres (Dec 15, Calvin at scale 3: dunes 2-8 blocks tall over

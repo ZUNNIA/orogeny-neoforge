@@ -14,6 +14,9 @@
 ### Vegetation
 - Moss carpets (and the other scattered tundra, bog, heath, scrub and polar plants) no longer float on lakes and rivers or sit on ice: they are only placed on solid ground.
 
+### Dunes
+- Dunes no longer rise as thin sand fins along ridge crests and valley floors in hilly desert. Dunes only form on flat ground, and the flatness test compared the ground on opposite sides of each spot, which reads as flat right on a crest or a valley axis; there dunes stood up as walls a few blocks wide and up to ~10 tall. The test now looks at the spread of the ground all around, so dunes stay on broad flat sand.
+
 ### Mesas
 - Badlands mesas are terraced into level benches and cliffs again. The layer heights varied from place to place, so the benches tilted steeply and the terraces became a sawtooth of 45-degree ramps and steps facing back uphill, in nested rings round every hill and hollow. The strata now sit at the same heights everywhere (85-155 m thick, with only a slow, gentle regional dip), so each bench is flat and each layer ends in a cliff.
 - Hoodoos are sized in blocks, like the dunes: at world scale 3 they were 1-block pins a few blocks tall, packed like a bed of nails. Every scale now gets spires 1-2 blocks wide and up to ~14 blocks tall.
