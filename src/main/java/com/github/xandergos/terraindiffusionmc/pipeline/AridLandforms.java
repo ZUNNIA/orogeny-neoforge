@@ -13,8 +13,8 @@ import java.util.List;
  *   gorge, a Tonto-like platform, the upper walls), reaching up to ~2 km over the river. Only ever lowers, so on low
  *   ground near a river nothing happens and in high plateaus the canyon is as deep as the plateau. Canyon biome.</li>
  *   <li><b>Desert dunes</b> ({@link #dunes}): in sand seas (erg zones of flat desert), transverse ridges across a wind
- *   from the west, a gentle windward slope and a steep slip face, 6-30 m high and 250-450 m apart, wandering and
- *   breaking into crescents.</li>
+ *   from the west, a long windward rise and a shorter lee slope, about 180 blocks apart and 5-16 blocks high at
+ *   scale 3, wandering and breaking along their crests.</li>
  *   <li><b>Hoodoos</b> ({@link #hoodoos}): clusters of thin spires 15-70 m tall on arid slopes in badlands, mesas and
  *   canyons (Bryce Canyon).</li>
  * </ul>
@@ -32,18 +32,26 @@ public final class AridLandforms {
     private static final FastNoiseLite DUNE_WARP = noise(7407, 1f / 2200f, 2);
     private static final FastNoiseLite DUNE_AMP = noise(7408, 1f / 3000f, 1);
     private static final FastNoiseLite DUNE_BREAK = noise(7409, 1f / 700f, 1);
+    private static final FastNoiseLite DUNE_PHASE = noise(7414, 1f / 4000f, 1);
     /**
      * Dune ridge spacing (m, mean and +-), height (m, least and added), and the share of each ridge that is the
      * windward slope. Oct 28 (Calvin: packed ripples, wanted spaced-out, higher, hill-like dunes): spacing was 350 +- 100,
      * height 6-30 m, windward 78% with a steep slip face; now big rolling draa-like ridges.
      */
-    static final float DUNE_SPACING_M = 900f, DUNE_SPACING_VAR_M = 250f, DUNE_MIN_M = 25f, DUNE_ADD_M = 55f,
-            DUNE_WINDWARD = 0.65f, DUNE_WARP_M = 550f;
+    static final float DUNE_SPACING_M = 900f, DUNE_MIN_M = 25f, DUNE_ADD_M = 55f, DUNE_WINDWARD = 0.65f;
+    /**
+     * How far crests wander east-west (m) and how many ridge spacings the slow phase noise shifts them (Dec 20). Chosen
+     * so the phase always advances eastward: the local spacing stays between about 0.5 and 7 times its mean over a
+     * 2000 km sample, so no ridge ever folds back into a crease.
+     */
+    static final float DUNE_WARP_M = 160f, DUNE_PHASE_VAR = 0.2f;
     /**
      * The dune sizes above are for 5 m blocks (scale 6); other scales stretch them by blocks, at most 3 times
      * (scale 2), so a dune is the same number of blocks wide and tall at scales 2-6.
      */
     static final float DUNE_BLOCK_M = 5f, DUNE_MAX_FACTOR = 3f;
+    /** Dunes fade out toward rivers and streams between these distances (native pixels). */
+    static final float DUNE_RIVER_NEAR_PX = 1.5f, DUNE_RIVER_FAR_PX = 7f;
     private static final FastNoiseLite HOODOO_ZONE = noise(7410, 1f / 700f, 2);
 
     /**
@@ -103,9 +111,12 @@ public final class AridLandforms {
      *
      * @param climate the tile's climate (temperature at 0, precipitation at 2 * H * W)
      */
-    public static void mesas(float[] elev, short[] biomes, float[] climate, float[] riverDist, int i1, int j1, int H,
-                             int W, float metresPerBlock) {
+    public static void mesas(float[] elev, short[] biomes, float[] climate, float[] riverDist,
+                             java.util.function.Supplier<float[]> riverFloor, int i1, int j1, int H, int W,
+                             float metresPerBlock) {
         if (climate == null) return;
+        float[] floor = null;
+        boolean floorAsked = false;
         int HW = H * W;
         float[] at = new float[2];
         for (int k = 0; k < HW; k++) {
@@ -125,8 +136,17 @@ public final class AridLandforms {
             float raw = zone * a * smoothstep(250f, 500f, e);
             // Full strength over most of a mesa zone: half-strength terraces were low ledges like ripples (Calvin, Oct 26).
             float w = smoothstep(0.15f, 0.5f, raw);
-            // Rivers keep their own valleys through the mesas (a terrace edge along a channel left the river in a slot).
-            if (riverDist != null) w *= awayFromChannel(riverDist[k], 0.8f, 3f);
+            if (w <= 0f) continue;
+            if (!floorAsked) {
+                floorAsked = true;
+                floor = riverFloor == null ? null : riverFloor.get();
+            }
+            // Channels keep their own beds: no terraces right on them (a terrace edge along a channel left the river in
+            // a slot). With base levels this fade only needs to cover the channel itself: the floor holds the banks
+            // at the water. Without them, the old ~3-pixel fade (which left raised banks along rivers).
+            if (riverDist != null) {
+                w *= floor != null ? awayFromChannel(riverDist[k], 0.4f, 1.2f) : awayFromChannel(riverDist[k], 0.8f, 3f);
+            }
             if (w <= 0f) continue;
             // Level strata (Dec 19): the layers' boundaries are fixed heights, the same everywhere but for a slow
             // regional dip, so every bench is level. The layer thickness and offset used to vary with position over
@@ -134,10 +154,26 @@ public final class AridLandforms {
             // by up to ~1 m per m and the terraces became a sawtooth of steep ramps and backward steps (Calvin, Dec 19).
             float dip = MESA_DIP_M * MESA_DIP.GetNoise(wx, wz);
             float terraced = dip + terrace(e - dip);
+            // Base level (Dec 20): never terrace a bench below the lowest ground around it, or below a river beside
+            // it. The terraces only lower ground (to the foot of each layer) while rivers keep the hydrology's water
+            // levels, so the ground left untouched along each channel stood up to a layer (85-155 m) over the benches
+            // beyond: banks built up along every river through the mesas (Calvin, Dec 20). Now a valley floor in the
+            // river's layer is a bench at the river's level, flat plains stay level with their rivers, and steep
+            // mesa country (whose lowest ground lies far below its benches) is unchanged.
+            if (floor != null && floor[k] > NO_FLOOR) terraced = Math.max(terraced, Math.min(e, floor[k]));
             elev[k] = e + (terraced - e) * w;
         }
     }
 
+    /**
+     * Mesa base level (see {@code LocalTerrainProvider.mesaRiverFloor}): the window (native pixels each way, ~1.2 km)
+     * over which the lowest ground sets the floor, and the river-bank part: a river's water level holds out to
+     * {@code NEAR} native pixels, then drops {@code DROP} m per pixel, gone by {@code REACH}.
+     */
+    public static final int MESA_BASE_RADIUS_PX = 40;
+    public static final float MESA_BANK_NEAR_PX = 4f, MESA_BANK_DROP_M = 20f, MESA_BANK_REACH_PX = 10f;
+    /** "No floor here" in {@code mesaRiverFloor}'s result. */
+    public static final float NO_FLOOR = -1e5f;
     /** Mesa strata: thickness range (m) of each layer, and how far the regional dip lifts or lowers them all (m). */
     static final float MESA_LAYER_MIN_M = 85f, MESA_LAYER_ADD_M = 70f, MESA_DIP_M = 60f;
     /** Lowest stratum boundary (m) and the boundaries from there up, thicknesses hashed per layer. */
@@ -604,7 +640,9 @@ public final class AridLandforms {
                 }
                 float spread = (hi - lo) / (4f * g * metresPerBlock);   // a plane's slope; half that on a crest
                 float flat = 1f - smoothstep(0.03f, 0.08f, spread);
-                if (riverDist != null) flat *= awayFromChannel(riverDist[k], 1f, 4f);
+                // Dec 20: faded over 1.5-7 native pixels (was 1-4): dunes up to 16 blocks tall ended in steep sand
+                // walls lining desert rivers.
+                if (riverDist != null) flat *= awayFromChannel(riverDist[k], DUNE_RIVER_NEAR_PX, DUNE_RIVER_FAR_PX);
                 if (flat <= 0f) continue;
                 // Dune shapes are sized in blocks, not metres (Dec 15, Calvin at scale 3: dunes 2-8 blocks tall over
                 // ~90 blocks drew as tight rings of one-block sand steps). Their coordinates and heights are those of
@@ -613,10 +651,14 @@ public final class AridLandforms {
                 float f = Math.min(metresPerBlock / DUNE_BLOCK_M, DUNE_MAX_FACTOR);
                 wx = (j1 + c) * metresPerBlock / f;
                 wz = (i1 + r) * metresPerBlock / f;
-                // Ridges run north-south across a west wind, wandering; spacing 130-230 blocks.
-                float spacing = DUNE_SPACING_M + DUNE_SPACING_VAR_M * DUNE_AMP.GetNoise(wz * 0.7f + 3000, wx * 0.7f);
-                float phase = (wx + DUNE_WARP_M * DUNE_WARP.GetNoise(wx, wz)) / spacing;
-                float p = phase - (float) Math.floor(phase);
+                // Ridges run north-south across a west wind, wandering, about 180 blocks apart. Dec 20: the phase is a
+                // fixed-wavelength sweep plus bounded noise. It was the world position divided by a spacing that
+                // varied with position, so its slope grew with distance from 0,0: fine near spawn (where every earlier
+                // look was taken), 6 times too many ridges 10,000 blocks out, and walls of thin fins with 9-block
+                // drops 40,000 blocks out, bent into rings along the spacing noise's contours (Calvin, Dec 20).
+                double phase = (wx + DUNE_WARP_M * DUNE_WARP.GetNoise(wx, wz)) / (double) DUNE_SPACING_M
+                        + DUNE_PHASE_VAR * DUNE_PHASE.GetNoise(wx, wz);
+                float p = (float) (phase - Math.floor(phase));
                 // A long smooth windward rise and a shorter lee slope, both eased at top and bottom: rounded hills.
                 float h = p < DUNE_WINDWARD ? smoothstep(0f, DUNE_WINDWARD, p) : 1f - smoothstep(DUNE_WINDWARD, 1f, p);
                 // Crests break into crescents and fade in and out along their length.

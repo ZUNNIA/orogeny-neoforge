@@ -208,6 +208,8 @@ public final class TerrainDiffusionConfig {
     public static boolean glaciers() { return readBoolean("landforms.glaciers", true); }
     /** Canyons, badlands mesas, hoodoos, desert dunes, alluvial fans and karst towers (biomes plan v1.4 round C). */
     public static boolean aridLandforms() { return readBoolean("landforms.arid", true); }
+    /** Desert dune fields (sand seas); off leaves the desert's own ground. Needs {@link #aridLandforms()}. */
+    public static boolean desertDunes() { return readBoolean("landforms.desert_dunes", true); }
     /** Geothermal basins, Yosemite valleys, waterfalls and mirage isles (biomes plan v1.4 round D). */
     public static boolean showpieces() { return readBoolean("landforms.showpieces", true); }
     /** Terra's own noise caves: caverns, spaghetti and noodle tunnels under any terrain (caves plan v1.5). */
