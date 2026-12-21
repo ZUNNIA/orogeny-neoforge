@@ -4,13 +4,13 @@ Orogeny NeoForge is the NeoForge port of [Orogeny](https://github.com/the-ponder
 
 The terrain itself comes from [Terrain Diffusion](https://github.com/xandergos/terrain-diffusion-mc) by xandergos (SIGGRAPH 2026), a diffusion model trained on real elevation data. Orogeny is a fork of that mod that builds a full world on top of it. This repository is an independent, community-maintained NeoForge port of Orogeny; the original Fabric mod is maintained by The_Ponderer.
 
-## Resumen en español
+## Resumen
 
-- Este repositorio es un **fork no oficial para NeoForge** de [Orogeny](https://github.com/the-ponderer757/orogeny), hecho por [danneko1](https://github.com/danneko1) con licencia **MIT**.
-- Requiere **Minecraft 26.4**, **NeoForge 26.4.0.34-beta o posterior de la rama 26.4** y **Java 25**. No necesita Fabric API.
-- El mod ID sigue siendo `orogeny`, por lo que los comandos, la configuración (`config/orogeny.properties`), el mundo (`orogeny:terrain_diffusion`) y los modelos (`terrain-diffusion-models`) conservan los mismos nombres que en la versión Fabric.
-- Los comandos `/orogeny-find` y `/orogeny-column` están disponibles para operadores, consola y el dueño del mundo en un jugador, igual que en Fabric. En NeoForge 26.4.0.x quedan visibles en el árbol de comandos para todos, pero se rechazan al ejecutarse sin permiso.
-- Al usar un mundo Orogeny por primera vez se descargan los modelos (unos 2.5 GB) desde Hugging Face. Los mundos de otros tipos no descargan modelos ni se modifican.
+- This repository is an **unofficial NeoForge fork** of [Orogeny](https://github.com/the-ponderer757/orogeny), maintained by [danneko1](https://github.com/danneko1) under the **MIT** license.
+- It requires **Minecraft 26.4**, **NeoForge 26.4.0.34-beta or a later 26.4 build**, and **Java 25**. Fabric API is not required.
+- The mod ID stays `orogeny`, so commands, the configuration (`config/orogeny.properties`), the world preset (`orogeny:terrain_diffusion`) and the models (`terrain-diffusion-models`) keep the same names as in the Fabric version.
+- `/orogeny-find` and `/orogeny-column` are available to operators, the console and the world owner in singleplayer, as in Fabric. In NeoForge 26.4.0.x they stay visible in the command tree for everyone, but are rejected when run without permission.
+- Loading an Orogeny world for the first time downloads the models (about 2.5 GB) from Hugging Face. Worlds of other types do not download models and are not modified.
 
 ## Features
 

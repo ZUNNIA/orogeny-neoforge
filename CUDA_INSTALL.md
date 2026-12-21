@@ -1,4 +1,4 @@
-﻿# CUDA Setup (for the `-cuda` build)
+# CUDA Setup (for the `-cuda` build)
 
 This guide is only needed for the `-cuda` build of Orogeny NeoForge. If you downloaded the `-windows` build, no setup is required.
 
@@ -8,7 +8,7 @@ This guide is only needed for the `-cuda` build of Orogeny NeoForge. If you down
 
 Go to the [CUDA Toolkit Archive](https://developer.nvidia.com/cuda-toolkit-archive) and download any **12.x** version.
 
-> âš ï¸ Do not install version 13 â€” it isn't supported yet.
+> ⚠️ Do not install version 13 — it isn't supported yet.
 
 #### Step 2: Install cuDNN 9
 
@@ -45,7 +45,7 @@ You may need to restart your PC for PATH changes to take effect. Once you're bac
 
 The mod requires **CUDA 12.x** and **cuDNN 9.x**. The approach differs depending on your distro.
 
-> âš ï¸ **Do not install CUDA 13** â€” it is not supported yet. If `nvidia-smi` shows "CUDA Version: 13.x", that is just your driver's maximum supported version, not an installed toolkit. You still need to install CUDA 12.x separately.
+> ⚠️ **Do not install CUDA 13** — it is not supported yet. If `nvidia-smi` shows "CUDA Version: 13.x", that is just your driver's maximum supported version, not an installed toolkit. You still need to install CUDA 12.x separately.
 
 ### Option A: Ubuntu / Debian (Recommended)
 
@@ -58,7 +58,7 @@ Go to the [CUDA Toolkit Archive](https://developer.nvidia.com/cuda-toolkit-archi
 #### Step 2: Install cuDNN 9
 
 Go to the [cuDNN download page](https://developer.nvidia.com/cudnn-downloads), select:
-- Linux â†’ x86_64 â†’ Ubuntu â†’ your version â†’ **Deb**
+- Linux → x86_64 → Ubuntu → your version → **Deb**
 - Select **CUDA 12** and download
 
 Install with:
@@ -77,7 +77,7 @@ export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu
 
 Then launch your Minecraft launcher from the same terminal session.
 
-> **Prism Launcher / MultiMC users:** You can set this per-instance instead. Go to instance â†’ **Edit** â†’ **Settings** â†’ **Environment Variables** and add `LD_LIBRARY_PATH` = `/usr/lib/x86_64-linux-gnu`. This way you don't need the terminal export every time.
+> **Prism Launcher / MultiMC users:** You can set this per-instance instead. Go to instance → **Edit** → **Settings** → **Environment Variables** and add `LD_LIBRARY_PATH` = `/usr/lib/x86_64-linux-gnu`. This way you don't need the terminal export every time.
 
 Launch the game. Done.
 
@@ -93,7 +93,7 @@ Go to the [CUDA Toolkit Archive](https://developer.nvidia.com/cuda-toolkit-archi
 
 #### Step 2: Install CUDA 12 into an isolated directory
 
-> â„¹ï¸ This does **not** touch your existing CUDA installation or GPU drivers.
+> ℹ️ This does **not** touch your existing CUDA installation or GPU drivers.
 
 Arch's libxml2 ships under a different versioned name than the runfile expects. Create a symlink first:
 ```bash
@@ -121,9 +121,9 @@ ls /usr/local/cuda-12.0/lib64/libcudart.so*
 #### Step 3: Download and install cuDNN 9.x
 
 Go to the [cuDNN download page](https://developer.nvidia.com/cudnn-downloads) and select:
-- Linux â†’ x86_64 â†’ **Tarball** â†’ **CUDA 12** â†’ **Full**
+- Linux → x86_64 → **Tarball** → **CUDA 12** → **Full**
 
-> âš ï¸ Make sure you select **CUDA 12**, not CUDA 13. The filename should contain `cuda12`.
+> ⚠️ Make sure you select **CUDA 12**, not CUDA 13. The filename should contain `cuda12`.
 
 Extract and copy into your CUDA 12 directory:
 ```bash
@@ -149,7 +149,7 @@ export LD_LIBRARY_PATH=/usr/local/cuda-12.0/lib64
 
 Then launch your Minecraft launcher from the same terminal session.
 
-> **Prism Launcher / MultiMC users:** You can set this per-instance instead. Go to instance â†’ **Edit** â†’ **Settings** â†’ **Environment Variables** and add `LD_LIBRARY_PATH` = `/usr/local/cuda-12.0/lib64`. This tells the JVM exactly where to find the CUDA and cuDNN libraries without affecting anything else on your system.
+> **Prism Launcher / MultiMC users:** You can set this per-instance instead. Go to instance → **Edit** → **Settings** → **Environment Variables** and add `LD_LIBRARY_PATH` = `/usr/local/cuda-12.0/lib64`. This tells the JVM exactly where to find the CUDA and cuDNN libraries without affecting anything else on your system.
 
 Launch the game. Done.
 
