@@ -1,0 +1,14 @@
+{
+  "feature": "minecraft:ore_emerald",
+  "placement": [
+    {
+      "type": "orogeny:mountain_rock",
+      "per_256": 103.2,
+      "from": 232,
+      "full_at": 480
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

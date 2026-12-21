@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_diamond_small",
+  "placement": [
+    {
+      "type": "orogeny:mountain_rock",
+      "per_256": 1.5,
+      "from_metres": 4500
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

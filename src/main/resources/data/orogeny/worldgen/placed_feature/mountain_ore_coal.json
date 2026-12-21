@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_coal",
+  "placement": [
+    {
+      "type": "orogeny:mountain_rock",
+      "per_256": 37.5,
+      "from": 136
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

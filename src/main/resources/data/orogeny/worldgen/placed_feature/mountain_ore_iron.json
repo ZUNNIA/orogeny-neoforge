@@ -1,0 +1,14 @@
+{
+  "feature": "minecraft:ore_iron",
+  "placement": [
+    {
+      "type": "orogeny:mountain_rock",
+      "per_256": 151.6,
+      "from": 232,
+      "full_at": 384
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

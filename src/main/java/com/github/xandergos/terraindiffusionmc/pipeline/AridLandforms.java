@@ -141,12 +141,10 @@ public final class AridLandforms {
                 floorAsked = true;
                 floor = riverFloor == null ? null : riverFloor.get();
             }
-            // Channels keep their own beds: no terraces right on them (a terrace edge along a channel left the river in
-            // a slot). With base levels this fade only needs to cover the channel itself: the floor holds the banks
-            // at the water. Without them, the old ~3-pixel fade (which left raised banks along rivers).
-            if (riverDist != null) {
-                w *= floor != null ? awayFromChannel(riverDist[k], 0.4f, 1.2f) : awayFromChannel(riverDist[k], 0.8f, 3f);
-            }
+            // Without base levels (rivers off or unavailable), the old ~3-pixel fade around channels. With them, no fade
+            // at all (Dec 20, second pass): ground beside a river is terraced like any other ground, and the carver cuts
+            // the river down to it. Any strip treated differently along a channel stood above the benches beyond it.
+            if (floor == null && riverDist != null) w *= awayFromChannel(riverDist[k], 0.8f, 3f);
             if (w <= 0f) continue;
             // Level strata (Dec 19): the layers' boundaries are fixed heights, the same everywhere but for a slow
             // regional dip, so every bench is level. The layer thickness and offset used to vary with position over
@@ -154,12 +152,14 @@ public final class AridLandforms {
             // by up to ~1 m per m and the terraces became a sawtooth of steep ramps and backward steps (Calvin, Dec 19).
             float dip = MESA_DIP_M * MESA_DIP.GetNoise(wx, wz);
             float terraced = dip + terrace(e - dip);
-            // Base level (Dec 20): never terrace a bench below the lowest ground around it, or below a river beside
-            // it. The terraces only lower ground (to the foot of each layer) while rivers keep the hydrology's water
+            // Base level (Dec 20): never terrace a bench below the lowest ground around it. The terraces only lower ground (to the foot of each layer) while rivers keep the hydrology's water
             // levels, so the ground left untouched along each channel stood up to a layer (85-155 m) over the benches
-            // beyond: banks built up along every river through the mesas (Calvin, Dec 20). Now a valley floor in the
-            // river's layer is a bench at the river's level, flat plains stay level with their rivers, and steep
-            // mesa country (whose lowest ground lies far below its benches) is unchanged.
+            // beyond: banks built up along every river through the mesas (Calvin, Dec 20). The first fix also held the
+            // ground within 4-10 pixels of a river at its water level; wherever the lowest ground nearby lay below the
+            // river (downstream, a side valley) that hold was itself a raised strip, stepping down away from the river
+            // (Calvin, Dec 20 evening: still staircases up to the rivers). Now nothing is held for a river: the floor
+            // is the lowest ground nearby, the same for every column, and rivers dig down to whatever ground is beside
+            // them. Flat plains stay level, and steep mesa country is unchanged.
             if (floor != null && floor[k] > NO_FLOOR) terraced = Math.max(terraced, Math.min(e, floor[k]));
             elev[k] = e + (terraced - e) * w;
         }
@@ -167,11 +167,9 @@ public final class AridLandforms {
 
     /**
      * Mesa base level (see {@code LocalTerrainProvider.mesaRiverFloor}): the window (native pixels each way, ~1.2 km)
-     * over which the lowest ground sets the floor, and the river-bank part: a river's water level holds out to
-     * {@code NEAR} native pixels, then drops {@code DROP} m per pixel, gone by {@code REACH}.
+     * over which the lowest ground sets the floor below which no bench is cut.
      */
     public static final int MESA_BASE_RADIUS_PX = 40;
-    public static final float MESA_BANK_NEAR_PX = 4f, MESA_BANK_DROP_M = 20f, MESA_BANK_REACH_PX = 10f;
     /** "No floor here" in {@code mesaRiverFloor}'s result. */
     public static final float NO_FLOOR = -1e5f;
     /** Mesa strata: thickness range (m) of each layer, and how far the regional dip lifts or lowers them all (m). */

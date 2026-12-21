@@ -1,0 +1,13 @@
+{
+  "feature": "minecraft:ore_gold",
+  "placement": [
+    {
+      "type": "orogeny:mountain_rock",
+      "per_256": 56.9,
+      "from": 257
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

@@ -76,6 +76,8 @@ public final class RiverCarver {
     }
     /** Distance (blocks) from the channel edge over which banks are shaped. */
     private static final float BANK = 4f;   // how far a stream reshapes the ground beside it (was 8: diagonal steps reached too far)
+    /** How many blocks below the ground at its edge a channel's water may drop to meet lower ground across its banks. */
+    private static final int DIG_MAX = 4;
     /** Bank rise per block of distance from the channel edge. */
     private static final float SLOPE = 1f;
     /** Water depth in blocks for stream / river / main river. */
@@ -735,24 +737,35 @@ public final class RiverCarver {
                 // the water of a river running down a steep slope at the level of the ground a few blocks downstream:
                 // 5-13 blocks below its own banks, a gorge of stepped pools down the mountainside (v30, Calvin's
                 // X -73622 Z 4091). Near the sea every direction still counts, so river mouths stay level with the sea.
-                int low = top, lowAcross = top, seaLow = Integer.MAX_VALUE;
-                for (int rr = Math.max(0, r - rad); rr <= Math.min(H - 1, r + rad); rr++) {
-                    for (int cc = Math.max(0, c - rad); cc <= Math.min(W - 1, c + rad); cc++) {
+                // Dig (Dec 20): the water also drops to the lowest ground across the whole bank zone (score < BANK, the
+                // channel's half width + 4 blocks), at most DIG_MAX blocks below the old level. With only the channel's
+                // width + 1 counted, ground a few blocks out that was lower than the river's edge left the river on a
+                // lip of its own, with banks stepping down away from it (Calvin, Dec 20: rivers in deserts built up
+                // banks that staircase up to them; he'd rather a river dig into the terrain). The bank pass below then
+                // cuts the higher columns between down to a slope from the new water level.
+                int digRad = Math.min(12, rad + (int) BANK);
+                int low = top, lowAcross = top, lowDig = top, seaLow = Integer.MAX_VALUE;
+                for (int rr = Math.max(0, r - digRad); rr <= Math.min(H - 1, r + digRad); rr++) {
+                    for (int cc = Math.max(0, c - digRad); cc <= Math.min(W - 1, c + digRad); cc++) {
                         // The ground of a lake's basin is not a bank: counting it cut a stream down to the lake floor where
                         // it meets the lake, several blocks below the lake's water.
                         int j = rr * W + cc;
                         if (lakeDist[j] == 0) continue;
                         int yt = ytop[j];
-                        if (yt < low) low = yt;
-                        if (yt < SEA_SURFACE_Y && yt < seaLow) seaLow = yt;
-                        if (yt < lowAcross && score[j] != Float.POSITIVE_INFINITY) {
-                            float ddx = cpx[j] - cpx[idx], ddz = cpz[j] - cpz[idx];
-                            if (ddx * ddx + ddz * ddz <= 2.25f) lowAcross = yt;
+                        boolean inner = Math.abs(rr - r) <= rad && Math.abs(cc - c) <= rad;
+                        if (inner) {
+                            if (yt < low) low = yt;
+                            if (yt < SEA_SURFACE_Y && yt < seaLow) seaLow = yt;
                         }
+                        if (score[j] == Float.POSITIVE_INFINITY || (yt >= lowAcross && yt >= lowDig)) continue;
+                        float ddx = cpx[j] - cpx[idx], ddz = cpz[j] - cpz[idx];
+                        if (ddx * ddx + ddz * ddz > 2.25f) continue;   // not this cross-section
+                        if (inner && yt < lowAcross) lowAcross = yt;
+                        if (yt < lowDig && yt >= SEA_SURFACE_Y) lowDig = yt;
                     }
                 }
                 if (seaLow != Integer.MAX_VALUE) bedFloor[idx] = seaLow - 1;
-                else low = lowAcross;
+                else low = Math.min(lowAcross, Math.max(lowDig, lowAcross - DIG_MAX));
                 // The water's top block is level with the lowest ground beside the channel, so the stream sits flush with its
                 // banks. (The hydrology surface is a coarse estimate; letting the water sag below the ground with it left a
                 // one-block bank along almost every stream.) ys is unused now but kept for reference.

@@ -1389,71 +1389,49 @@ public final class LocalTerrainProvider {
 
     /**
      * The lowest a badlands mesa bench may sit at each block of a tile (m), or null if unavailable (Dec 20): the local
-     * base level. Terraces only lower ground, and erosion can't cut below the lowest ground around it, so the floor is
-     * the lowest hydrology ground within {@link AridLandforms#MESA_BASE_RADIUS_PX} native pixels (a square window),
-     * raised to the water level of any river or main river within {@link AridLandforms#MESA_BANK_NEAR_PX} (dropping off
-     * steeply past it), so the banks of a river sit at its water and not at the lower bed downstream. Steep mesa
-     * country is untouched (the lowest ground near it lies far below its benches); flat plains and valley floors keep
-     * the river's level instead of being cut a layer below the water. Both parts are continuous and depend only on
-     * world data within reach of each native pixel, so neighbouring tiles agree.
+     * base level, the lowest hydrology ground within {@link AridLandforms#MESA_BASE_RADIUS_PX} native pixels (a square
+     * window). Terraces only lower ground, and erosion can't cut below the lowest ground around it. Steep mesa country
+     * is untouched (the lowest ground near it lies far below its benches); flat plains keep their level. Rivers get no
+     * special treatment (an earlier version held their banks at the water level, which raised a strip along them):
+     * the carver cuts each river down to the ground beside it. Continuous, and depends only on world data within reach
+     * of each native pixel, so neighbouring tiles agree.
      */
     float[] mesaRiverFloor(int i1, int j1, int H, int W, int scale) {
         try {
             int Rm = AridLandforms.MESA_BASE_RADIUS_PX;
-            int Rb = (int) Math.ceil(AridLandforms.MESA_BANK_REACH_PX);
             int wi0 = Math.floorDiv(i1, scale) - 1, wj0 = Math.floorDiv(j1, scale) - 1;
             int wi1 = Math.floorDiv(i1 + H - 1, scale) + 1, wj1 = Math.floorDiv(j1 + W - 1, scale) + 1;
             int nh = wi1 - wi0 + 1, nw = wj1 - wj0 + 1;
-            int R = Math.max(Rm, Rb), gh = nh + 2 * R, gw = nw + 2 * R;
+            int gh = nh + 2 * Rm, gw = nw + 2 * Rm;
             float[] ground = new float[gh * gw];
-            float[] lv = new float[nh * nw];
-            java.util.Arrays.fill(lv, AridLandforms.NO_FLOOR);
             RiverService svc = rivers();
             RiverService.Source source = (a, b, c, d) -> pipeline.get(a, b, c, d, true);
             for (int r = 0; r < gh; r++) {
                 for (int c = 0; c < gw; c++) {
-                    int i = wi0 - R + r, j = wj0 - R + c;
+                    int i = wi0 - Rm + r, j = wj0 - Rm + c;
                     RiverService.Region reg = svc.regionOfPixel(i, j, source);
                     int k = reg.index(i, j);
-                    if (k < 0) { ground[r * gw + c] = Float.NaN; continue; }
-                    ground[r * gw + c] = reg.elev != null ? reg.elev[k] : reg.surface[k];
-                    byte v = reg.cls[k];
-                    if (v < RiverMap.RIVER || v > RiverMap.MAIN) continue;
-                    float level = reg.surface[k];
-                    if (Float.isNaN(level)) continue;
-                    // River banks: the water level, full out to NEAR, sinking fast past it, gone by REACH.
-                    for (int a = Math.max(wi0, i - Rb); a <= Math.min(wi1, i + Rb); a++) {
-                        for (int b = Math.max(wj0, j - Rb); b <= Math.min(wj1, j + Rb); b++) {
-                            float d = (float) Math.sqrt((a - i) * (a - i) + (b - j) * (b - j));
-                            if (d > AridLandforms.MESA_BANK_REACH_PX) continue;
-                            float offer = level
-                                    - AridLandforms.MESA_BANK_DROP_M * Math.max(0f, d - AridLandforms.MESA_BANK_NEAR_PX)
-                                    - 2000f * AridLandforms.smoothstep(AridLandforms.MESA_BANK_REACH_PX - 2f,
-                                    AridLandforms.MESA_BANK_REACH_PX, d);
-                            int q = (a - wi0) * nw + (b - wj0);
-                            if (offer > lv[q]) lv[q] = offer;
-                        }
-                    }
+                    ground[r * gw + c] = k < 0 ? Float.NaN : (reg.elev != null ? reg.elev[k] : reg.surface[k]);
                 }
             }
-            // Local base level: the minimum ground over a (2 Rm + 1)^2 window, by rows and then columns.
+            // Minimum over a (2 Rm + 1)^2 window, by rows and then columns.
             float[] rowMin = new float[gh * nw];
             for (int r = 0; r < gh; r++) {
                 for (int c = 0; c < nw; c++) {
                     float m = Float.POSITIVE_INFINITY;
-                    for (int x = c + R - Rm; x <= c + R + Rm; x++) {
+                    for (int x = c; x <= c + 2 * Rm; x++) {
                         float g = ground[r * gw + x];
                         if (g < m) m = g;   // NaN never compares lower
                     }
                     rowMin[r * nw + c] = m;
                 }
             }
+            float[] lv = new float[nh * nw];
             for (int r = 0; r < nh; r++) {
                 for (int c = 0; c < nw; c++) {
                     float m = Float.POSITIVE_INFINITY;
-                    for (int y = r + R - Rm; y <= r + R + Rm; y++) m = Math.min(m, rowMin[y * nw + c]);
-                    int q = r * nw + c;
-                    if (m != Float.POSITIVE_INFINITY && m > lv[q]) lv[q] = m;
+                    for (int y = r; y <= r + 2 * Rm; y++) m = Math.min(m, rowMin[y * nw + c]);
+                    lv[r * nw + c] = m == Float.POSITIVE_INFINITY ? AridLandforms.NO_FLOOR : m;
                 }
             }
             float[] out = new float[H * W];

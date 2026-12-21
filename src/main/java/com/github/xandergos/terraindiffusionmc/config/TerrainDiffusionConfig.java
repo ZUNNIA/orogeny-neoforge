@@ -239,6 +239,8 @@ public final class TerrainDiffusionConfig {
     public static boolean coastalCurrents() { return readBoolean("climate.coastal_currents", true); }
     /** Boats under water (still or flowing) float back up to the surface (mixin/BoatFloatMixin). */
     public static boolean floatingBoats() { return readBoolean("gameplay.floating_boats", true); }
+    /** Ores through Orogeny's tall mountains at vanilla's mountain rate, and rare diamonds high up (Dec 20). */
+    public static boolean mountainOres() { return readBoolean("ores.mountain", true); }
     /** Active continental margins (coastal range, narrow shelf, trench) laid into the elevation conditioning. */
     public static boolean activeMargins() { return readBoolean("oceans.active_margins", true); }
     /**
