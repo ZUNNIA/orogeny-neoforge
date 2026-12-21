@@ -136,7 +136,7 @@ Rivers, lakes, oceans, landforms and caves each have their own switches (`rivers
 
 **The game says the mod needs a different NeoForge version.** This port targets Minecraft 26.4 and NeoForge 26.4.0.34-beta. If a newer NeoForge 26.4 beta changes its API, use the version from the release notes until the port is updated.
 
-Report problems with this port on the [fork's issue tracker](https://github.com/danneko1/orogeny-neoforge/issues). Problems that also happen in the original Fabric mod can be reported on [Orogeny's issue tracker](https://github.com/the-ponderer757/orogeny/issues).
+Report problems with this port on the [fork's issue tracker](https://github.com/ZUNNIA/orogeny-neoforge/issues). Problems that also happen in the original Fabric mod can be reported on [Orogeny's issue tracker](https://github.com/the-ponderer757/orogeny/issues).
 
 ## Building from source
 

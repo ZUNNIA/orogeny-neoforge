@@ -1,11 +1,11 @@
 license="${mod_license}"
-issueTrackerURL="https://github.com/danneko1/orogeny-neoforge/issues"
+issueTrackerURL="https://github.com/ZUNNIA/orogeny-neoforge/issues"
 
 [[mods]]
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
-displayURL="https://github.com/danneko1/orogeny-neoforge"
+displayURL="https://github.com/ZUNNIA/orogeny-neoforge"
 iconFile="assets/orogeny/icon.png"
 authors="The_Ponderer, xandergos, danneko1"
 credits="Orogeny by The_Ponderer, built on Terrain Diffusion by xandergos. NeoForge port maintained by danneko1. AI models are downloaded from xandergos/terrain-diffusion-30m-onnx on Hugging Face."

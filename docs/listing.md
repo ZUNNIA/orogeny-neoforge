@@ -14,8 +14,8 @@ Copy the parts below into each site. Both accept Markdown for the description.
 | Environment | Server: required. Client: optional for dedicated servers (needed for singleplayer and creating worlds) |
 | Dependencies | None beyond NeoForge |
 | License | MIT |
-| Source | https://github.com/danneko1/orogeny-neoforge |
-| Issues | https://github.com/danneko1/orogeny-neoforge/issues |
+| Source | https://github.com/ZUNNIA/orogeny-neoforge |
+| Issues | https://github.com/ZUNNIA/orogeny-neoforge/issues |
 | Upstream | https://github.com/the-ponderer757/orogeny (Fabric) |
 | Icon | `src/main/resources/assets/orogeny/icon.png` |
 
@@ -57,7 +57,7 @@ Orogeny NeoForge is the NeoForge port of [Orogeny](https://github.com/the-ponder
 | File | Use it on |
 |---|---|
 | **windows** | Windows with any modern GPU (recommended) |
-| **cuda** | NVIDIA GPUs with CUDA and cuDNN installed ([download from GitHub](https://github.com/danneko1/orogeny-neoforge/releases)) |
+| **cuda** | NVIDIA GPUs with CUDA and cuDNN installed ([download from GitHub](https://github.com/ZUNNIA/orogeny-neoforge/releases)) |
 | **cpu** | Everything else; uses CoreML on Apple Silicon Macs |
 
 ### Getting started
