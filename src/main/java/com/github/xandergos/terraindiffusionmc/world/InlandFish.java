@@ -1,8 +1,5 @@
 package com.github.xandergos.terraindiffusionmc.world;
 
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -10,7 +7,6 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -18,7 +14,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.FluidState;
 
 import java.util.Set;
-import java.util.function.Predicate;
 
 /**
  * Fish in Terra's lakes. Vanilla only spawns fish in ocean and river biomes, and only within 13 blocks below sea level;
@@ -45,18 +40,12 @@ public final class InlandFish {
     private InlandFish() {
     }
 
-    private static String path(BiomeSelectionContext context) {
-        return context.getBiomeKey().identifier().getPath();
+    public static boolean isCold(String biomePath) {
+        return COLD.contains(biomePath);
     }
 
-    /** Adds the fish to the water-ambient spawn lists of overworld land biomes (oceans and rivers already have theirs). */
-    public static void registerSpawns() {
-        Predicate<BiomeSelectionContext> land = BiomeSelectors.foundInOverworld()
-                .and(BiomeSelectors.tag(BiomeTags.IS_OCEAN).negate())
-                .and(BiomeSelectors.tag(BiomeTags.IS_RIVER).negate());
-        BiomeModifications.addSpawn(land.and(c -> COLD.contains(path(c))), MobCategory.WATER_AMBIENT, EntityTypes.SALMON, 5, 1, 4);
-        BiomeModifications.addSpawn(land.and(c -> !WARM.contains(path(c))), MobCategory.WATER_AMBIENT, EntityTypes.COD, 3, 1, 3);
-        BiomeModifications.addSpawn(land.and(c -> WARM.contains(path(c))), MobCategory.WATER_AMBIENT, EntityTypes.TROPICAL_FISH, 5, 2, 5);
+    public static boolean isWarm(String biomePath) {
+        return WARM.contains(biomePath);
     }
 
     /** True if vanilla's own fish rule applies here: oceans and rivers. */

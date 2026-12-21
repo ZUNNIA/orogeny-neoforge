@@ -99,7 +99,6 @@ public final class FeatureFinder {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(literal("orogeny-find")
-                .requires(CommandAccess.REQUIREMENT)
                 .then(literal("cave")
                         .then(argument("name", StringArgument.word())
                                 .suggests(new SuggestLiteralString(java.util.List.copyOf(CAVES.keySet())).toBrigadier())
@@ -115,6 +114,7 @@ public final class FeatureFinder {
 
     private static int execute(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
+        if (!CommandAccess.check(source)) return 0;
         String word = StringArgument.getString(ctx, "feature");
         String[] kind = KINDS.get(word);
         if (kind == null) {
@@ -187,6 +187,7 @@ public final class FeatureFinder {
 
     private static int executeBiome(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
+        if (!CommandAccess.check(source)) return 0;
         String word = StringArgument.getString(ctx, "name");
         Integer id = BIOMES.get(word);
         if (id == null) {
@@ -284,6 +285,7 @@ public final class FeatureFinder {
 
     private static int executeCave(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
+        if (!CommandAccess.check(source)) return 0;
         String word = StringArgument.getString(ctx, "name");
         Short id = CAVES.get(word);
         if (id == null) {

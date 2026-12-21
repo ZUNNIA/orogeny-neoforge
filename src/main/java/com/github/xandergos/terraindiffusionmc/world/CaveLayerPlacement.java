@@ -43,12 +43,6 @@ public record CaveLayerPlacement(float per256) implements PlacementModifier {
         return inputDomain;
     }
 
-    /** Registers {@code orogeny:cave_layer}; called once from the mod initializer, before data packs load. */
-    public static void register() {
-        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.PLACEMENT_MODIFIER_TYPE,
-                net.minecraft.resources.Identifier.fromNamespaceAndPath("orogeny", "cave_layer"), CODEC);
-    }
-
     @Override
     public MapCodec<CaveLayerPlacement> codec() {
         return CODEC;

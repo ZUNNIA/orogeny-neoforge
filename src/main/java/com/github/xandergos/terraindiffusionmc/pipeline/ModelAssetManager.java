@@ -3,7 +3,7 @@ package com.github.xandergos.terraindiffusionmc.pipeline;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig;
-import net.fabricmc.loader.api.FabricLoader;
+import net.neoforged.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -47,7 +47,7 @@ public final class ModelAssetManager {
     private static Path modelDirectory() {
         String override = System.getProperty("terra.modelDir");
         if (override != null && !override.isBlank()) return Path.of(override);
-        return FabricLoader.getInstance().getGameDir().resolve("terrain-diffusion-models");
+        return FMLPaths.GAMEDIR.get().resolve("terrain-diffusion-models");
     }
     private static final AtomicBoolean READY = new AtomicBoolean(false);
     private static final Gson GSON = new Gson();

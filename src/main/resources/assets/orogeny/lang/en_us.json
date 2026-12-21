@@ -5,5 +5,6 @@
   "orogeny.scale_choice.line2": "Higher scales spread the same terrain over more blocks: taller mountains, longer rivers.",
   "orogeny.scale_choice.per_block": "real-world distance per block",
   "orogeny.scale_choice.tooltip": "Scale %s: one block is %s m",
-  "orogeny.scale_choice.tooltip_default": "Scale %s: one block is %s m (default)"
+  "orogeny.scale_choice.tooltip_default": "Scale %s: one block is %s m (default)",
+  "orogeny.command.denied": "You do not have permission to use this command."
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.2-neoforge.1
+
+NeoForge port based on Orogeny upstream `master` at `ee157c92` (after the 1.1.2 release changes listed below).
+
+### NeoForge
+- Ported the mod from Fabric to NeoForge `26.4.0.34-beta` for Minecraft 26.4 and Java 25. Mod ID, registry IDs, datapack paths, commands, config file and model directory are unchanged.
+- Replaced Fabric API entrypoints, events, biome modifications and config/game directory lookups with NeoForge equivalents. Biome source, density functions, placement modifiers and the tree decorator register through `DeferredRegister`; axolotl and inland-fish spawns and mountain ores are applied through NeoForge biome modifier JSON files and codecs.
+- Removed the Fabric-only server spawn mixin. Spawn selection now runs on NeoForge's `LevelEvent.CreateSpawnPosition` and only for Orogeny worlds; other world types keep their vanilla spawn.
+- The AI models are downloaded and loaded when an Orogeny overworld loads on the logical server, instead of during mod construction for every game launch.
+- Embedded ONNX Runtime through NeoForge Jar-in-Jar for the windows (DirectML), cuda and cpu builds.
+- `/orogeny-find` and `/orogeny-column` keep the operator, console and singleplayer-owner access rule, enforced when the command runs because NeoForge 26.4.0.x command trees only serialize vanilla permission checks.
+- Added NeoForge ModDevGradle build, CI workflow and NeoForge-specific documentation. The mod is MIT licensed and keeps the original copyright notices.
+
 ## Unreleased
 
 ### Caves

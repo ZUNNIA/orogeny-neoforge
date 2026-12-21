@@ -2,33 +2,33 @@ package com.github.xandergos.terraindiffusionmc.world;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 
 import java.util.function.Predicate;
 
 /**
  * Who may use Orogeny's teleport and debug commands (/orogeny-find, /orogeny-column): operators (permission level 2,
- * like /tp), the server console, and in singleplayer the world's owner even with cheats off (Calvin, Nov 2: on a
- * public server anyone could teleport anywhere with /orogeny-find).
+ * like /tp), the server console, and in singleplayer the world's owner even with cheats off.
+ *
+ * <p>NeoForge 26.4.0.x command trees only serialize vanilla permission checks, so these commands stay visible in the
+ * command tree and the access rule is enforced before they run instead of in the tree's {@code requires} predicate.
  */
 public final class CommandAccess {
     private static final Predicate<CommandSourceStack> OPERATORS = Commands.hasPermission(
-            new net.minecraft.server.permissions.PermissionCheck.Require(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER));
+            new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
 
     private CommandAccess() {
     }
 
-    /**
-     * The commands' {@code requires} check. Fabric API for 26.4 only accepts vanilla's permission checks or its own
-     * permission predicates there (a plain lambda stops the command tree from loading), so the check is wrapped in a
-     * Fabric custom predicate over the command source.
-     */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public static final Predicate<CommandSourceStack> REQUIREMENT = (Predicate) net.fabricmc.fabric.api.permission.v1.PermissionPredicates.custom(
-            ctx -> {
-                CommandSourceStack source = ctx.get(net.fabricmc.fabric.api.permission.v1.PermissionContext.COMMAND_SOURCE_STACK);
-                return source != null && operatorOrOwner(source);
-            }, false);
+    /** Returns whether the command may run; otherwise tells the sender why and returns false. */
+    public static boolean check(CommandSourceStack source) {
+        if (operatorOrOwner(source)) return true;
+        source.sendFailure(Component.translatable("orogeny.command.denied"));
+        return false;
+    }
 
     public static boolean operatorOrOwner(CommandSourceStack source) {
         if (OPERATORS.test(source)) return true;

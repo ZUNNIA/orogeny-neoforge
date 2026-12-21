@@ -16,7 +16,6 @@
     "ChunkTerrainBuilderMixin",
     "IceBlockMixin",
     "LakeFeatureMixin",
-    "MinecraftServerMixin",
     "MirageMooshroomMixin",
     "MonumentBuildingAccessor",
     "MushroomCowAccessor",
@@ -30,10 +29,11 @@
     "TropicalFishSpawnMixin",
     "WaterAnimalSpawnMixin"
   ],
+  "client": [
+    "client.CreateWorldScreenInvoker",
+    "client.CreateWorldScreenMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }

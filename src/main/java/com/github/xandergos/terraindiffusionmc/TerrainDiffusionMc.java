@@ -1,88 +1,136 @@
 package com.github.xandergos.terraindiffusionmc;
 
 import com.github.xandergos.terraindiffusionmc.explorer.ExplorerServer;
+import com.github.xandergos.terraindiffusionmc.neoforge.OrogenyBiomeModifiers;
 import com.github.xandergos.terraindiffusionmc.pipeline.LocalTerrainProvider;
 import com.github.xandergos.terraindiffusionmc.pipeline.ModelAssetManager;
 import com.github.xandergos.terraindiffusionmc.pipeline.PipelineModels;
+import com.github.xandergos.terraindiffusionmc.pipeline.SpawnSelector;
 import com.github.xandergos.terraindiffusionmc.world.AxolotlLakes;
+import com.github.xandergos.terraindiffusionmc.world.CaveLayerPlacement;
+import com.github.xandergos.terraindiffusionmc.world.CommandAccess;
 import com.github.xandergos.terraindiffusionmc.world.FeatureFinder;
-import com.github.xandergos.terraindiffusionmc.world.InlandFish;
+import com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore;
+import com.github.xandergos.terraindiffusionmc.world.Icebergs;
+import com.github.xandergos.terraindiffusionmc.world.MountainOrePlacement;
+import com.github.xandergos.terraindiffusionmc.world.PruneStrandedLeaves;
 import com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionBiomeSource;
 import com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionDensityFunction;
 import com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionSurfaceLevelFunction;
 import com.github.xandergos.terraindiffusionmc.world.WorldScaleManager;
 import com.mojang.brigadier.context.CommandContext;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.Registry;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Component;
-import java.net.URI;
-import net.minecraft.resources.Identifier;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType;
+import net.minecraft.world.level.levelgen.placement.PlacementModifier;
+import net.minecraft.world.level.storage.LevelData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.URI;
+
 import static net.minecraft.commands.Commands.literal;
 
-public class TerrainDiffusionMc implements ModInitializer {
+@Mod(TerrainDiffusionMc.MOD_ID)
+public class TerrainDiffusionMc {
     public static final String MOD_ID = "orogeny";
     private static final Logger LOG = LoggerFactory.getLogger(TerrainDiffusionMc.class);
 
-    @Override
-    public void onInitialize() {
-        LOG.info("Initializing Orogeny");
-        Registry.register(BuiltInRegistries.BIOME_SOURCE, Identifier.fromNamespaceAndPath(MOD_ID, "terrain_diffusion"), TerrainDiffusionBiomeSource.CODEC);
-        Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "terrain_diffusion"), TerrainDiffusionDensityFunction.CODEC);
-        Registry.register(BuiltInRegistries.DENSITY_FUNCTION_TYPE, Identifier.fromNamespaceAndPath(MOD_ID, "terrain_diffusion_surface"), TerrainDiffusionSurfaceLevelFunction.CODEC);
-        com.github.xandergos.terraindiffusionmc.world.CaveLayerPlacement.register();
-        com.github.xandergos.terraindiffusionmc.world.MountainOrePlacement.register();
-        com.github.xandergos.terraindiffusionmc.world.MountainOrePlacement.registerFeatures();
-        com.github.xandergos.terraindiffusionmc.world.PruneStrandedLeaves.register();
+    public static final DeferredRegister<MapCodec<? extends BiomeSource>> BIOME_SOURCES =
+            DeferredRegister.create(BuiltInRegistries.BIOME_SOURCE.key(), MOD_ID);
+    public static final DeferredRegister<MapCodec<? extends DensityFunction>> DENSITY_FUNCTIONS =
+            DeferredRegister.create(BuiltInRegistries.DENSITY_FUNCTION_TYPE.key(), MOD_ID);
+    public static final DeferredRegister<MapCodec<? extends PlacementModifier>> PLACEMENT_MODIFIERS =
+            DeferredRegister.create(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE.key(), MOD_ID);
+    public static final DeferredRegister<TreeDecoratorType<?>> TREE_DECORATORS =
+            DeferredRegister.create(BuiltInRegistries.TREE_DECORATOR_TYPE.key(), MOD_ID);
 
-        AxolotlLakes.registerSpawns();
-        InlandFish.registerSpawns();
+    public TerrainDiffusionMc(IEventBus modEventBus) {
+        LOG.info("Initializing Orogeny for NeoForge");
+        BIOME_SOURCES.register("terrain_diffusion", () -> TerrainDiffusionBiomeSource.CODEC);
+        DENSITY_FUNCTIONS.register("terrain_diffusion", () -> TerrainDiffusionDensityFunction.CODEC);
+        DENSITY_FUNCTIONS.register("terrain_diffusion_surface", () -> TerrainDiffusionSurfaceLevelFunction.CODEC);
+        PLACEMENT_MODIFIERS.register("cave_layer", () -> CaveLayerPlacement.CODEC);
+        PLACEMENT_MODIFIERS.register("mountain_rock", () -> MountainOrePlacement.CODEC);
+        TREE_DECORATORS.register("prune_stranded_leaves", PruneStrandedLeaves::createType);
 
-        ModelAssetManager.ensureAssetsReady();
-        PipelineModels.load();
+        BIOME_SOURCES.register(modEventBus);
+        DENSITY_FUNCTIONS.register(modEventBus);
+        PLACEMENT_MODIFIERS.register(modEventBus);
+        TREE_DECORATORS.register(modEventBus);
+        OrogenyBiomeModifiers.SERIALIZERS.register(modEventBus);
 
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> LocalTerrainProvider.clearCache());
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onLevelLoad);
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onCreateSpawnPosition);
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onServerStopping);
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(TerrainDiffusionMc::onRegisterCommands);
+    }
 
-        ServerLevelEvents.LOAD.register((server, world) -> {
-            if (world.dimension() == Level.OVERWORLD) {
-                WorldScaleManager.initializeForWorld(world);
-                LocalTerrainProvider.init(world.getSeed());
-                // Iceberg plans are saved with the world so they never change once used (Dec 18). Only Orogeny worlds.
-                com.github.xandergos.terraindiffusionmc.world.Icebergs.clearMemory();
-                if (world.getChunkSource().getGenerator().getBiomeSource()
-                        instanceof com.github.xandergos.terraindiffusionmc.world.TerrainDiffusionBiomeSource) {
-                    com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.open(
-                            server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT),
-                            world.getSeed(), WorldScaleManager.clampScale(WorldScaleManager.getCurrentScale()));
-                } else {
-                    com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.close();
-                }
-            }
-        });
+    private static void onServerAboutToStart(ServerAboutToStartEvent event) {
+        LocalTerrainProvider.clearCache();
+    }
 
-        ServerLifecycleEvents.SERVER_STOPPING.register(server -> ExplorerServer.stop());
-        ServerLifecycleEvents.SERVER_STOPPED.register(server ->
-                com.github.xandergos.terraindiffusionmc.world.IcebergPlanStore.close());
+    private static void onLevelLoad(LevelEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) return;
+        boolean orogenyWorld = world.getChunkSource().getGenerator().getBiomeSource() instanceof TerrainDiffusionBiomeSource;
+        if (orogenyWorld) {
+            ModelAssetManager.ensureAssetsReady();
+            PipelineModels.load();
+        }
+        WorldScaleManager.initializeForWorld(world);
+        LocalTerrainProvider.init(world.getSeed());
+        // Iceberg plans are saved with the world so they never change once used. Only Orogeny worlds have them.
+        Icebergs.clearMemory();
+        if (orogenyWorld) {
+            IcebergPlanStore.open(world.getServer().getWorldPath(LevelResource.ROOT),
+                    world.getSeed(), WorldScaleManager.clampScale(WorldScaleManager.getCurrentScale()));
+        } else {
+            IcebergPlanStore.close();
+        }
+    }
 
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                {
-                    dispatcher.register(literal("orogeny-explore").executes(TerrainDiffusionMc::executeExplore));
-                    dispatcher.register(literal("orogeny-column")
-                            .requires(com.github.xandergos.terraindiffusionmc.world.CommandAccess.REQUIREMENT)
-                            .executes(TerrainDiffusionMc::executeColumn));
-                    FeatureFinder.register(dispatcher);
-                }
-        );
+    private static void onCreateSpawnPosition(LevelEvent.CreateSpawnPosition event) {
+        if (!(event.getLevel() instanceof ServerLevel world) || world.dimension() != Level.OVERWORLD) return;
+        if (!(world.getChunkSource().getGenerator().getBiomeSource() instanceof TerrainDiffusionBiomeSource)) return;
+        BlockPos spawnPos = SpawnSelector.findSpawnBlockPos();
+        world.setRespawnData(LevelData.RespawnData.of(Level.OVERWORLD, spawnPos, 0f, 0f));
+        event.setCanceled(true);
+    }
+
+    private static void onServerStopping(ServerStoppingEvent event) {
+        ExplorerServer.stop();
+    }
+
+    private static void onServerStopped(ServerStoppedEvent event) {
+        IcebergPlanStore.close();
+    }
+
+    private static void onRegisterCommands(RegisterCommandsEvent event) {
+        var dispatcher = event.getDispatcher();
+        dispatcher.register(literal("orogeny-explore").executes(TerrainDiffusionMc::executeExplore));
+        dispatcher.register(literal("orogeny-column").executes(TerrainDiffusionMc::executeColumn));
+        FeatureFinder.register(dispatcher);
     }
 
     /**
@@ -91,6 +139,7 @@ public class TerrainDiffusionMc implements ModInitializer {
      * 41x41 map with the same symbols plus the generated ground height of each column.
      */
     private static int executeColumn(CommandContext<CommandSourceStack> ctx) {
+        if (!CommandAccess.check(ctx.getSource())) return 0;
         try {
             net.minecraft.core.BlockPos p = net.minecraft.core.BlockPos.containing(ctx.getSource().getPosition());
             int tile = com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig.tileSize();

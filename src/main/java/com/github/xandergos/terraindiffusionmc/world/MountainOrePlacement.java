@@ -4,15 +4,9 @@ import com.github.xandergos.terraindiffusionmc.config.TerrainDiffusionConfig;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 
@@ -87,30 +81,5 @@ public record MountainOrePlacement(float per256, int from, int fullAt, int fromM
     @Override
     public MapCodec<MountainOrePlacement> codec() {
         return CODEC;
-    }
-
-    /** Registers {@code orogeny:mountain_rock}; called once from the mod initializer, before data packs load. */
-    public static void register() {
-        net.minecraft.core.Registry.register(net.minecraft.core.registries.BuiltInRegistries.PLACEMENT_MODIFIER_TYPE,
-                Identifier.fromNamespaceAndPath("orogeny", "mountain_rock"), CODEC);
-    }
-
-    /**
-     * Adds the mountain ores to every biome that has the vanilla ore they extend: coal and iron almost everywhere,
-     * emerald where vanilla emerald is (mountain biomes), extra gold where badlands gold is, and the rare high diamonds
-     * wherever diamonds are.
-     */
-    public static void registerFeatures() {
-        add("ore_coal_upper", "mountain_ore_coal");
-        add("ore_iron_upper", "mountain_ore_iron");
-        add("ore_emerald", "mountain_ore_emerald");
-        add("ore_gold_extra", "mountain_ore_gold");
-        add("ore_diamond", "mountain_ore_diamond");
-    }
-
-    private static void add(String vanilla, String ours) {
-        ResourceKey<PlacedFeature> v = ResourceKey.create(Registries.PLACED_FEATURE, Identifier.fromNamespaceAndPath("minecraft", vanilla));
-        ResourceKey<PlacedFeature> o = ResourceKey.create(Registries.PLACED_FEATURE, Identifier.fromNamespaceAndPath("orogeny", ours));
-        BiomeModifications.addFeature(c -> c.hasPlacedFeature(v), GenerationStep.Decoration.UNDERGROUND_ORES, o);
     }
 }

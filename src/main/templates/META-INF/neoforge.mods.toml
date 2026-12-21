@@ -1,0 +1,35 @@
+license="${mod_license}"
+issueTrackerURL="https://github.com/danneko1/orogeny-neoforge/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+displayURL="https://github.com/danneko1/orogeny-neoforge"
+iconFile="assets/orogeny/icon.png"
+authors="The_Ponderer, xandergos, danneko1"
+credits="Orogeny by The_Ponderer, built on Terrain Diffusion by xandergos. NeoForge port maintained by danneko1. AI models are downloaded from xandergos/terrain-diffusion-30m-onnx on Hugging Face."
+description='''
+Realistic, AI-generated terrain for NeoForge: continents, mountain ranges up to Y 2031, rivers, lakes, coasts, islands, caves and 97 surface and cave biomes, built on xandergos' Terrain Diffusion.
+'''
+# The source code in this JAR is licensed under the MIT license (see LICENSE.txt).
+
+[[mixins]]
+config="${mod_id}.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[features.${mod_id}]
+javaVersion="[25,)"

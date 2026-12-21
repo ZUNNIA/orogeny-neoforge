@@ -4,9 +4,6 @@ import com.github.xandergos.terraindiffusionmc.mixin.TreeDecoratorTypeInvoker;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecorator;
@@ -33,10 +30,11 @@ public final class PruneStrandedLeaves extends TreeDecorator {
     private static final int MAX_DISTANCE = 6;
     private static TreeDecoratorType<PruneStrandedLeaves> type;
 
-    /** Registers the decorator type; called once from the mod initializer, before data packs load. */
-    public static void register() {
-        type = Registry.register(BuiltInRegistries.TREE_DECORATOR_TYPE,
-                Identifier.fromNamespaceAndPath("orogeny", "prune_stranded_leaves"), TreeDecoratorTypeInvoker.orogeny$create(CODEC));
+    /** Creates and registers the decorator type through the deferred registration. */
+    public static TreeDecoratorType<PruneStrandedLeaves> createType() {
+        TreeDecoratorType<PruneStrandedLeaves> created = TreeDecoratorTypeInvoker.orogeny$create(CODEC);
+        type = created;
+        return created;
     }
 
     private PruneStrandedLeaves() {

@@ -1,14 +1,9 @@
 package com.github.xandergos.terraindiffusionmc.world;
 
-import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
-import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.material.FluidState;
 
@@ -40,15 +35,8 @@ public final class AxolotlLakes {
     }
 
     /**
-     * Adds axolotls (groups of 1-3) to the axolotl spawn list of every overworld biome except lush caves (which keep
-     * vanilla's list); {@link #canSpawn} decides where they may actually appear.
+     * Lowest Y an axolotl may spawn at in the current world (depends on its scale).
      */
-    public static void registerSpawns() {
-        BiomeModifications.addSpawn(BiomeSelectors.foundInOverworld().and(BiomeSelectors.excludeByKey(Biomes.LUSH_CAVES)),
-                MobCategory.AXOLOTLS, EntityTypes.AXOLOTL, 1, 1, 3);
-    }
-
-    /** Lowest Y an axolotl may spawn at in the current world (depends on its scale). */
     public static int minY() {
         return HeightConverter.convertToMinecraftHeight(ALPINE_METRES, WorldScaleManager.getCurrentScale());
     }
