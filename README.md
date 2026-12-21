@@ -6,7 +6,7 @@ The terrain itself comes from [Terrain Diffusion](https://github.com/xandergos/t
 
 ## Resumen
 
-- This repository is an **unofficial NeoForge fork** of [Orogeny](https://github.com/the-ponderer757/orogeny), maintained by [danneko1](https://github.com/danneko1) under the **MIT** license.
+- This repository is an **unofficial NeoForge fork** of [Orogeny](https://github.com/the-ponderer757/orogeny) under the **MIT** license.
 - It requires **Minecraft 26.4**, **NeoForge 26.4.0.34-beta or a later 26.4 build**, and **Java 25**. Fabric API is not required.
 - The mod ID stays `orogeny`, so commands, the configuration (`config/orogeny.properties`), the world preset (`orogeny:terrain_diffusion`) and the models (`terrain-diffusion-models`) keep the same names as in the Fabric version.
 - `/orogeny-find` and `/orogeny-column` are available to operators, the console and the world owner in singleplayer, as in Fabric. In NeoForge 26.4.0.x they stay visible in the command tree for everyone, but are rejected when run without permission.
