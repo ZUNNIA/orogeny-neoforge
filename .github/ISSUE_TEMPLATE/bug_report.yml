@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: Orogeny version and build
-      placeholder: "1.1.2-neoforge.1 windows"
+      placeholder: "1.1.2-neoforge windows"
     validations:
       required: true
   - type: input

@@ -1,7 +1,7 @@
 # Builds the three Orogeny NeoForge jars (windows/DirectML, cuda, cpu) and attaches them to a draft GitHub release for tags.
 #
 # Release: bump mod_version in gradle.properties, add its section to CHANGELOG.md, then push a tag v<mod_version>
-# (for example v1.1.2-neoforge.1). The release is created as a draft so it can be checked before publishing.
+# (for example v1.1.2-neoforge). The release is created as a draft so it can be checked before publishing.
 # Pushes, pull requests and "Run workflow" only build and keep the jars as workflow artifacts.
 name: Build and Release
 

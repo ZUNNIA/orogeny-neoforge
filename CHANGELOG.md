@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.2-neoforge.1
+## 1.1.2-neoforge
 
 NeoForge port based on Orogeny upstream `master` at `ee157c92` (after the 1.1.2 release changes listed below).
 

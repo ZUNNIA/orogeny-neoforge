@@ -21,9 +21,9 @@ Copy the parts below into each site. Both accept Markdown for the description.
 
 **Files to upload per version:** all three jars from the GitHub release, with these display names and notes:
 
-- `orogeny-neoforge-1.1.2-neoforge.1-windows+26.4.jar`, "Windows (any GPU)": recommended for Windows.
-- `orogeny-neoforge-1.1.2-neoforge.1-cuda+26.4.jar`, "CUDA (NVIDIA)": needs CUDA and cuDNN installed.
-- `orogeny-neoforge-1.1.2-neoforge.1-cpu+26.4.jar`, "CPU / macOS": works everywhere; fast on Apple Silicon, slow elsewhere.
+- `orogeny-neoforge-1.1.2-neoforge-windows+26.4.jar`, "Windows (any GPU)": recommended for Windows.
+- `orogeny-neoforge-1.1.2-neoforge-cuda+26.4.jar`, "CUDA (NVIDIA)": needs CUDA and cuDNN installed.
+- `orogeny-neoforge-1.1.2-neoforge-cpu+26.4.jar`, "CPU / macOS": works everywhere; fast on Apple Silicon, slow elsewhere.
 
 The cuda jar is about 560 MB (it bundles NVIDIA's CUDA runtime), which is likely over the stores' upload limits. Upload the windows and cpu jars and link the GitHub release for the cuda jar in the description.
 
